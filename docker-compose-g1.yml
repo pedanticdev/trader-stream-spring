@@ -1,0 +1,186 @@
+# JVM Configuration Notes:
+# ==========================
+# The JAVA_OPTS environment variables below OVERRIDE the ENV JAVA_OPTS defined in
+# Dockerfile.scale.standard. These are the authoritative flags used for cluster deployments.
+# If you update flags here, ensure consistency across all instances (g1-1, g1-2, g1-3).
+
+services:
+  traefik-g1:
+    image: traefik:v3.6.5
+    container_name: trader-spring-traefik-g1
+    command:
+      - "--api.dashboard=true"
+      - "--api.insecure=true"
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.constraints=Label(`cluster`, `g1`)"
+      - "--entrypoints.web.address=:80"
+      - "--metrics.prometheus=true"
+      - "--metrics.prometheus.addServicesLabels=true"
+    ports:
+      - "9080:80"
+      - "9084:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - trader-network
+      - monitoring
+    labels:
+      - "jvm_type=eclipse-temurin-g1"
+    restart: unless-stopped
+
+  trader-stream-g1-1:
+    image: trader-stream-spring:g1
+    build:
+      context: .
+      dockerfile: Dockerfile.scale.standard
+    container_name: trader-spring-g1-1
+    hostname: trader-spring-g1-1
+    ports:
+      - "9081:8080"
+      - "9013:9010"  # JMX Exporter
+    environment:
+      - JVM_TYPE=eclipse-temurin-g1
+      - SPRING_INSTANCE_NAME=g1-instance-1
+      - JAVA_OPTS=-Xms4g -Xmx4g
+        -XX:+UseG1GC
+        -XX:G1HeapRegionSize=16m
+        -XX:MaxGCPauseMillis=10
+        -XX:InitiatingHeapOccupancyPercent=40
+        -XX:ParallelGCThreads=12
+        -XX:ConcGCThreads=4
+        -XX:-ExplicitGCInvokesConcurrent
+        -Xlog:gc*:file=/app/gc.log:time,uptime,level,tags:filecount=5,filesize=10M
+        -XX:+AlwaysPreTouch
+        -XX:+UseTransparentHugePages
+        -XX:+UseStringDeduplication
+        -XX:+OptimizeStringConcat
+        -XX:+UseContainerSupport
+        -XX:MaxRAMPercentage=75.0
+        -XX:StartFlightRecording=name=g1-cluster,filename=/app/recordings/recording.jfr,dumponexit=true,maxage=1h,maxsize=1g,method-profiling=normal
+        -XX:FlightRecorderOptions=stackdepth=256
+        -Xlog:jfr*=info
+        -javaagent:/app/jmx_prometheus_javaagent.jar=9010:/app/jmx-exporter-config.yml
+        -Djava.net.preferIPv4Stack=true
+        -Dserver.port=8080
+    volumes:
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent-1.0.1.jar:/app/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/jmx-exporter-config.yml:/app/jmx-exporter-config.yml:ro
+      - ./monitoring/logs/g1-1:/app/logs
+    labels:
+      - "traefik.enable=true"
+      - "cluster=g1"
+      - "traefik.http.routers.trader-stream-g1.rule=PathPrefix(`/`)"
+      - "traefik.http.services.trader-stream-g1.loadbalancer.server.port=8080"
+      - "jvm_type=eclipse-temurin-g1"
+      - "instance=g1-1"
+    networks:
+      - trader-network
+      - monitoring
+    restart: unless-stopped
+
+  trader-stream-g1-2:
+    image: trader-stream-spring:g1
+    build:
+      context: .
+      dockerfile: Dockerfile.scale.standard
+    container_name: trader-spring-g1-2
+    hostname: trader-spring-g1-2
+    ports:
+      - "9082:8080"
+      - "9014:9010"
+    environment:
+      - JVM_TYPE=eclipse-temurin-g1
+      - SPRING_INSTANCE_NAME=g1-instance-2
+      - JAVA_OPTS=-Xms4g -Xmx4g
+        -XX:+UseG1GC
+        -XX:G1HeapRegionSize=16m
+        -XX:MaxGCPauseMillis=10
+        -XX:InitiatingHeapOccupancyPercent=40
+        -XX:ParallelGCThreads=12
+        -XX:ConcGCThreads=4
+        -XX:-ExplicitGCInvokesConcurrent
+        -Xlog:gc*:file=/app/gc.log:time,uptime,level,tags:filecount=5,filesize=10M
+        -XX:+AlwaysPreTouch
+        -XX:+UseTransparentHugePages
+        -XX:+UseStringDeduplication
+        -XX:+OptimizeStringConcat
+        -XX:+UseContainerSupport
+        -XX:MaxRAMPercentage=75.0
+        -XX:StartFlightRecording=name=g1-cluster,filename=/app/recordings/recording.jfr,dumponexit=true,maxage=1h,maxsize=1g,method-profiling=normal
+        -XX:FlightRecorderOptions=stackdepth=256
+        -Xlog:jfr*=info
+        -javaagent:/app/jmx_prometheus_javaagent.jar=9010:/app/jmx-exporter-config.yml
+        -Djava.net.preferIPv4Stack=true
+        -Dserver.port=8080
+    volumes:
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent-1.0.1.jar:/app/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/jmx-exporter-config.yml:/app/jmx-exporter-config.yml:ro
+      - ./monitoring/logs/g1-2:/app/logs
+    labels:
+      - "traefik.enable=true"
+      - "cluster=g1"
+      - "traefik.http.routers.trader-stream-g1.rule=PathPrefix(`/`)"
+      - "traefik.http.services.trader-stream-g1.loadbalancer.server.port=8080"
+      - "jvm_type=eclipse-temurin-g1"
+      - "instance=g1-2"
+    networks:
+      - trader-network
+      - monitoring
+    restart: unless-stopped
+
+  trader-stream-g1-3:
+    image: trader-stream-spring:g1
+    build:
+      context: .
+      dockerfile: Dockerfile.scale.standard
+    container_name: trader-spring-g1-3
+    hostname: trader-spring-g1-3
+    ports:
+      - "9083:8080"
+      - "9015:9010"
+    environment:
+      - JVM_TYPE=eclipse-temurin-g1
+      - SPRING_INSTANCE_NAME=g1-instance-3
+      - JAVA_OPTS=-Xms4g -Xmx4g
+        -XX:+UseG1GC
+        -XX:G1HeapRegionSize=16m
+        -XX:MaxGCPauseMillis=10
+        -XX:InitiatingHeapOccupancyPercent=40
+        -XX:ParallelGCThreads=12
+        -XX:ConcGCThreads=4
+        -XX:-ExplicitGCInvokesConcurrent
+        -Xlog:gc*:file=/app/gc.log:time,uptime,level,tags:filecount=5,filesize=10M
+        -XX:+AlwaysPreTouch
+        -XX:+UseTransparentHugePages
+        -XX:+UseStringDeduplication
+        -XX:+OptimizeStringConcat
+        -XX:+UseContainerSupport
+        -XX:MaxRAMPercentage=75.0
+        -XX:StartFlightRecording=name=g1-cluster,filename=/app/recordings/recording.jfr,dumponexit=true,maxage=1h,maxsize=1g,method-profiling=normal
+        -XX:FlightRecorderOptions=stackdepth=256
+        -Xlog:jfr*=info
+        -javaagent:/app/jmx_prometheus_javaagent.jar=9010:/app/jmx-exporter-config.yml
+        -Djava.net.preferIPv4Stack=true
+        -Dserver.port=8080
+    volumes:
+      - ./monitoring/jmx-exporter/jmx_prometheus_javaagent-1.0.1.jar:/app/jmx_prometheus_javaagent.jar:ro
+      - ./monitoring/jmx-exporter/jmx-exporter-config.yml:/app/jmx-exporter-config.yml:ro
+      - ./monitoring/logs/g1-3:/app/logs
+    labels:
+      - "traefik.enable=true"
+      - "cluster=g1"
+      - "traefik.http.routers.trader-stream-g1.rule=PathPrefix(`/`)"
+      - "traefik.http.services.trader-stream-g1.loadbalancer.server.port=8080"
+      - "jvm_type=eclipse-temurin-g1"
+      - "instance=g1-3"
+    networks:
+      - trader-network
+      - monitoring
+    restart: unless-stopped
+
+networks:
+  trader-network:
+    external: true
+  monitoring:
+    external: true

@@ -1,0 +1,53 @@
+# Promtail configuration for TradeStreamSpring
+server:
+  http_listen_port: 9080
+
+client:
+  url: http://trader-spring-loki:3100/loki/api/v1/push
+
+positions:
+  filename: /tmp/positions.yaml
+
+scrape_configs:
+  # Docker container logs
+  - job_name: docker-container-logs
+    docker:
+      # Using the docker daemon endpoint
+      dockerd_host: unix:///var/run/docker.sock
+      # Only read logs from containers with these labels
+      filters:
+        - name: name
+          values: [trader-spring-.*]
+    relabel_configs:
+      # Extract container name
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/(.*)'
+        target_label: 'container_name'
+      # Extract container image
+      - source_labels: ['__meta_docker_container_image']
+        target_label: 'container_image'
+      # Add cluster label based on container name
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/trader-spring-(c4|g1)-.*'
+        target_label: 'cluster'
+      # Add instance label
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/trader-spring-[a-z0-9]+-([0-9]+)'
+        target_label: 'instance'
+      # Add jvm_type label
+      - source_labels: ['__meta_docker_container_name']
+        regex: '/trader-spring-([a-z0-9]+)-.*'
+        target_label: 'jvm_type'
+
+  # Application log files (if mounted)
+  - job_name: application-logs
+    static_configs:
+      - targets:
+          - localhost
+        labels:
+          job: spring-boot-logs
+          __path__: /var/lib/docker/containers/*/*.log
+    relabel_configs:
+      - source_labels: ['__path__']
+        regex: '/var/lib/docker/containers/([a-f0-9]+)'
+        target_label: 'container_id'
