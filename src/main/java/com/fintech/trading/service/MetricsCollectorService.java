@@ -121,12 +121,15 @@ public class MetricsCollectorService {
                 .sum();
 
         // Get percentiles from Micrometer's jvm.gc.pause timer
-        GCMetricsSnapshot.SLAViolations slaViolations = calculateSLAViolations();
+        GCPercentiles percentiles = calculateGCPercentiles();
+        GCMetricsSnapshot.SLAViolations slaViolations = calculateSLAViolations(percentiles);
 
         return GCMetricsSnapshot.builder()
                 .cluster(cluster)
                 .instance(getInstanceName())
                 .jvmType(System.getProperty("java.vm.name"))
+                .p99PauseMs(percentiles.p99())
+                .maxPauseMs(percentiles.max())
                 .collectors(collectors)
                 .heapUsed(heapUsed)
                 .heapMax(heapMax)
@@ -164,31 +167,67 @@ public class MetricsCollectorService {
     }
 
     /**
+     * Calculate GC percentiles from Micrometer timer.
+     *
+     * <p>Micrometer's jvm.gc.pause timer records individual GC pause times.
+     * Returns the p99 and max values.</p>
+     */
+    private GCPercentiles calculateGCPercentiles() {
+        Timer gcTimer = meterRegistry.find("jvm.gc.pause").timer();
+
+        if (gcTimer == null) {
+            return new GCPercentiles(0, 0);
+        }
+
+        double max = gcTimer.max(java.util.concurrent.TimeUnit.MILLISECONDS);
+        double p99 = 0;
+
+        // Try to get percentile from timer (works with some registries)
+        // With Prometheus registry, percentiles are calculated on query side
+        try {
+            p99 = gcTimer.percentile(0.99, java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (Double.isNaN(p99) || p99 == 0) {
+                // Fall back to max value if percentile not available
+                p99 = max;
+            }
+        } catch (Exception e) {
+            log.trace("Percentile not available, using max: {}", e.getMessage());
+            p99 = max;
+        }
+
+        // Handle NaN case
+        if (Double.isNaN(p99)) p99 = 0;
+        if (Double.isNaN(max)) max = 0;
+
+        return new GCPercentiles(p99, max);
+    }
+
+    /**
      * Calculate SLA violations from Micrometer timer.
      *
      * <p>Micrometer's jvm.gc.pause timer records individual GC pause times
      * with histogram support. We query the percentiles to count violations.</p>
      */
-    private GCMetricsSnapshot.SLAViolations calculateSLAViolations() {
+    private GCMetricsSnapshot.SLAViolations calculateSLAViolations(GCPercentiles percentiles) {
         Timer gcTimer = meterRegistry.find("jvm.gc.pause").timer();
 
-        if (gcTimer == null) {
+        if (gcTimer == null || percentiles.p99() == 0) {
             return new GCMetricsSnapshot.SLAViolations();
         }
 
-        // Micrometer tracks histogram - we can approximate violations from percentiles
-        // Note: This is an approximation since Micrometer doesn't expose exact violation counts
-        double p99 = gcTimer.percentile(0.99, java.util.concurrent.TimeUnit.MILLISECONDS);
-        double p999 = gcTimer.percentile(0.999, java.util.concurrent.TimeUnit.MILLISECONDS);
-        double max = gcTimer.max(java.util.concurrent.TimeUnit.MILLISECONDS);
-
+        // Approximate violations from percentiles
         return GCMetricsSnapshot.SLAViolations.builder()
-                .exceeds1ms(max > 1 ? gcTimer.count() : 0)
-                .exceeds10ms(p99 > 10 ? gcTimer.count() : 0)
-                .exceeds50ms(p99 > 50 ? gcTimer.count() : 0)
-                .exceeds100ms(p999 > 100 ? gcTimer.count() : 0)
+                .exceeds1ms(percentiles.max() > 1 ? gcTimer.count() : 0)
+                .exceeds10ms(percentiles.p99() > 10 ? gcTimer.count() : 0)
+                .exceeds50ms(percentiles.p99() > 50 ? gcTimer.count() : 0)
+                .exceeds100ms(percentiles.max() > 100 ? gcTimer.count() : 0)
                 .build();
     }
+
+    /**
+     * Record for GC percentile values.
+     */
+    private record GCPercentiles(double p99, double max) {}
 
     /**
      * Get process CPU load by casting to Sun-specific MXBean.

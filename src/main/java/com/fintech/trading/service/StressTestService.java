@@ -32,6 +32,7 @@ public class StressTestService {
     private final WebClient.Builder webClientBuilder;
     private final StressTestWebSocketHandler websocketHandler;
     private final MetricsCollectorService metricsCollector;
+    private final MemoryPressureService memoryPressureService;
 
     // Current test state (atomic for thread-safe updates)
     private final AtomicInteger successCount = new AtomicInteger(0);
@@ -42,10 +43,12 @@ public class StressTestService {
 
     public StressTestService(WebClient.Builder webClientBuilder,
                              StressTestWebSocketHandler websocketHandler,
-                             MetricsCollectorService metricsCollector) {
+                             MetricsCollectorService metricsCollector,
+                             MemoryPressureService memoryPressureService) {
         this.webClientBuilder = webClientBuilder;
         this.websocketHandler = websocketHandler;
         this.metricsCollector = metricsCollector;
+        this.memoryPressureService = memoryPressureService;
     }
 
     /**
@@ -92,8 +95,14 @@ public class StressTestService {
         // Broadcast initial status
         websocketHandler.broadcast("TEST_START", initialStatus);
 
+        // Start memory pressure to stress GC during the test
+        // Use CROSS_GEN_REFS to specifically highlight G1 vs C4 differences
+        memoryPressureService.startPressure(MemoryPressureService.AllocationMode.CROSS_GEN_REFS);
+
         // Start the load test in the background
-        runLoadTest(testId, request, targetUrl, cluster).subscribe();
+        runLoadTest(testId, request, targetUrl, cluster)
+                .doOnTerminate(() -> memoryPressureService.stopPressure())
+                .subscribe();
 
         return Mono.just(initialStatus);
     }
@@ -300,6 +309,6 @@ public class StressTestService {
     /**
      * Trade request record for WebClient body.
      */
-    private record TradeRequest(Long userId, String symbol, String payWith, Double quantity) {
+    private record TradeRequest(Long userId, String symbol, String payWith, Number quantity) {
     }
 }

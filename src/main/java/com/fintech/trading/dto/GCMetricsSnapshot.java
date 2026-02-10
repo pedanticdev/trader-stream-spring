@@ -78,6 +78,16 @@ public class GCMetricsSnapshot {
     private SLAViolations slaViolations = new SLAViolations();
 
     /**
+     * 99th percentile GC pause time in milliseconds.
+     */
+    private double p99PauseMs;
+
+    /**
+     * Maximum GC pause time in milliseconds.
+     */
+    private double maxPauseMs;
+
+    /**
      * Additional raw metrics for detailed analysis.
      */
     @Builder.Default
