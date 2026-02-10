@@ -1,7 +1,8 @@
 package com.fintech.trading.service;
 
 import com.fintech.trading.dto.PortfolioSummary;
+import reactor.core.publisher.Mono;
 
 public interface ValuationService {
-    PortfolioSummary getPortfolioValuation(Long userId);
+    Mono<PortfolioSummary> getPortfolioValuation(Long userId);
 }

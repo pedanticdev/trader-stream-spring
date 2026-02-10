@@ -8,9 +8,11 @@ import com.fintech.trading.repository.PortfolioRepository;
 import com.fintech.trading.service.ValuationService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
 import java.math.BigDecimal;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Service
@@ -26,20 +28,38 @@ public class ValuationServiceImpl implements ValuationService {
 
     @Override
     @Transactional(readOnly = true)
-    public PortfolioSummary getPortfolioValuation(Long userId) {
-        List<Portfolio> holdings = portfolioRepository.findByUserId(userId);
-        BigDecimal totalValue = BigDecimal.ZERO;
-        Map<String, BigDecimal> distribution = new HashMap<>();
+    public Mono<PortfolioSummary> getPortfolioValuation(Long userId) {
+        return portfolioRepository.findByUserId(userId)
+                .collectMap(
+                        portfolio -> portfolio.getAssetSymbol(),
+                        portfolio -> portfolio
+                )
+                .flatMap(portfolios -> {
+                    // For each portfolio entry, fetch the asset price and calculate value
+                    return Flux.fromIterable(portfolios.entrySet())
+                            .flatMap(entry -> {
+                                Portfolio p = entry.getValue();
+                                return assetRepository.findById(p.getAssetSymbol())
+                                        .map(asset -> {
+                                            BigDecimal price = (asset != null) ? asset.getPrice() : BigDecimal.ZERO;
+                                            BigDecimal value = p.getQuantity().multiply(price);
+                                            return Map.entry(p.getAssetSymbol(), value);
+                                        })
+                                        .defaultIfEmpty(Map.entry(p.getAssetSymbol(), BigDecimal.ZERO));
+                            })
+                            .collectMap(
+                                    Map.Entry::getKey,
+                                    Map.Entry::getValue
+                            )
+                            .map(values -> {
+                                BigDecimal totalValue = values.values().stream()
+                                        .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        for (Portfolio p : holdings) {
-            Asset asset = assetRepository.findById(p.getAssetSymbol()).orElse(null);
-            BigDecimal price = (asset != null) ? asset.getPrice() : BigDecimal.ZERO;
+                                Map<String, BigDecimal> distribution = new HashMap<>();
+                                portfolios.forEach((symbol, p) -> distribution.put(symbol, p.getQuantity()));
 
-            BigDecimal value = p.getQuantity().multiply(price);
-            totalValue = totalValue.add(value);
-            distribution.put(p.getAssetSymbol(), p.getQuantity());
-        }
-
-        return new PortfolioSummary(userId, totalValue, distribution);
+                                return new PortfolioSummary(userId, totalValue, distribution);
+                            });
+                });
     }
 }

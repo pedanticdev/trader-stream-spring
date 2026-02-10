@@ -12,8 +12,8 @@ public class OpenApiConfig {
     public OpenAPI tradingOpenAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("HFT Trading Engine API")
-                        .description("High-frequency trading simulation with pessimistic locking.")
-                        .version("1.0"));
+                        .title("HFT Trading Engine API - WebFlux Reactive")
+                        .description("High-frequency trading simulation with reactive streams (R2DBC, Project Reactor).")
+                        .version("2.0"));
     }
 }

@@ -6,7 +6,7 @@ import com.fintech.trading.service.ExecutionService;
 import com.fintech.trading.service.ValuationService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import java.util.concurrent.CompletableFuture;
+import reactor.core.publisher.Mono;
 
 @RestController
 @RequestMapping("/api/v1/trading")
@@ -21,14 +21,16 @@ public class TradeController {
     }
 
     @PostMapping("/execute")
-    public CompletableFuture<ResponseEntity<String>> executeOrder(@RequestBody OrderRequest request) {
-        // Controller delegates to service immediately, freeing up the thread
+    public Mono<ResponseEntity<String>> executeOrder(@RequestBody OrderRequest request) {
+        // WebFlux returns Mono directly - Spring handles async response automatically
         return executionService.executeMarketOrder(request)
-                .thenApply(ResponseEntity::ok);
+                .map(ResponseEntity::ok)
+                .onErrorResume(e -> Mono.just(ResponseEntity.badRequest().body(e.getMessage())));
     }
 
     @GetMapping("/portfolio/{userId}")
-    public ResponseEntity<PortfolioSummary> getPortfolio(@PathVariable Long userId) {
-        return ResponseEntity.ok(valuationService.getPortfolioValuation(userId));
+    public Mono<PortfolioSummary> getPortfolio(@PathVariable Long userId) {
+        // WebFlux automatically handles Mono return types
+        return valuationService.getPortfolioValuation(userId);
     }
 }

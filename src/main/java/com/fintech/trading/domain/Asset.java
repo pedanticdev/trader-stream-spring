@@ -1,20 +1,30 @@
 package com.fintech.trading.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
 import lombok.Data;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
+
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "assets")
+@Table("ASSETS")
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class Asset {
+
     @Id
+    @Column("SYMBOL")
     private String symbol; // e.g., "BTC", "USD"
 
-    @Column(precision = 19, scale = 4)
+    @Column("PRICE")
     private BigDecimal price;
 
     // Versioning for Optimistic Locking
     @Version
+    @Column("VERSION")
     private Long version;
 }

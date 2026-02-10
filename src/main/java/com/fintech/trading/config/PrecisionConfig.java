@@ -4,16 +4,21 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.converter.json.Jackson2ObjectMapperBuilder;
+import org.springframework.context.annotation.Primary;
 
+/**
+ * Configuration for JSON serialization.
+ * Ensures BigDecimal is serialized as plain numbers, not scientific notation.
+ */
 @Configuration
 public class PrecisionConfig {
 
     @Bean
-    public ObjectMapper objectMapper(Jackson2ObjectMapperBuilder builder) {
+    @Primary
+    public ObjectMapper objectMapper() {
+        ObjectMapper mapper = new ObjectMapper();
         // Forces JSON to treat BigDecimal as plain numbers, not scientific notation
-        return builder.createXmlMapper(false)
-                .featuresToEnable(SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN)
-                .build();
+        mapper.enable(SerializationFeature.WRITE_BIGDECIMAL_AS_PLAIN);
+        return mapper;
     }
 }

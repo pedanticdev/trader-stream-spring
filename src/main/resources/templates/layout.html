@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title th:replace="${title}">Stress Test UI</title>
+
+    <!-- HTMX for dynamic updates -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/ws.js"></script>
+
+    <!-- Chart.js for graphs -->
+    <script src="https://unpkg.com/chart.js@4.4.0"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" th:href="@{/css/stress-test.css}">
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>HFT Trading Engine - Stress Test UI</h1>
+            <p class="subtitle" th:if="${subtitle}" th:text="${subtitle}">GC Performance Comparison</p>
+        </div>
+        <nav class="main-nav">
+            <a href="/" class="nav-link" th:classappend="${page == 'dashboard' ? 'active' : ''}">Dashboard</a>
+            <a href="/compare" class="nav-link" th:classappend="${page == 'compare' ? 'active' : ''}">Compare</a>
+        </nav>
+    </header>
+
+    <main th:replace="${content}">
+        <!-- Page content goes here -->
+    </main>
+
+    <footer>
+        <p>Spring WebFlux + R2DBC | Azul C4 vs G1GC Performance Comparison</p>
+    </footer>
+</body>
+</html>

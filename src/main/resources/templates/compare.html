@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>C4 vs G1 Cluster Comparison</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+
+    <!-- HTMX for dynamic updates -->
+    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script src="https://unpkg.com/htmx.org/dist/ext/ws.js"></script>
+
+    <!-- Chart.js for graphs -->
+    <script src="https://unpkg.com/chart.js@4.4.0"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" th:href="@{/css/stress-test.css}">
+</head>
+<body class="compare-mode">
+    <header>
+        <div class="header-content">
+            <h1>HFT Trading Engine - Stress Test UI</h1>
+            <p class="subtitle">Side-by-side GC Performance Comparison</p>
+        </div>
+        <nav class="main-nav">
+            <a href="/" class="nav-link">Dashboard</a>
+            <a href="/compare" class="nav-link active">Compare</a>
+        </nav>
+    </header>
+
+    <main class="compare-page">
+        <div class="compare-container">
+            <!-- Cluster Controls -->
+            <section class="cluster-controls">
+                <div class="control-group">
+                    <h2>C4 Cluster</h2>
+                    <div class="status-badge c4-status" id="c4Status">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Checking...</span>
+                    </div>
+                    <div class="instance-selector">
+                        <select id="c4Instance" class="form-control">
+                            <option value="8080">Load Balancer (:8080)</option>
+                            <option value="8081">Instance 1 (:8081)</option>
+                            <option value="8082">Instance 2 (:8082)</option>
+                            <option value="8083">Instance 3 (:8083)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h2>G1 Cluster</h2>
+                    <div class="status-badge g1-status" id="g1Status">
+                        <span class="status-dot"></span>
+                        <span class="status-text">Checking...</span>
+                    </div>
+                    <div class="instance-selector">
+                        <select id="g1Instance" class="form-control">
+                            <option value="9080">Load Balancer (:9080)</option>
+                            <option value="9081">Instance 1 (:9081)</option>
+                            <option value="9082">Instance 2 (:9082)</option>
+                            <option value="9083">Instance 3 (:9083)</option>
+                        </select>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Side-by-Side Metrics -->
+            <section class="metrics-comparison">
+                <div class="cluster-panel c4-panel">
+                    <h3>Azul C4</h3>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <h4>GC Pause (P99)</h4>
+                            <div class="metric-value c4-value" id="c4GCPause">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Total Pauses</h4>
+                            <div class="metric-value c4-value" id="c4TotalPauses">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Heap Usage</h4>
+                            <div class="metric-value c4-value" id="c4HeapUsage">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Collections</h4>
+                            <div class="metric-value c4-value" id="c4Collections">-</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="c4Chart"></canvas>
+                    </div>
+                </div>
+
+                <div class="cluster-panel g1-panel">
+                    <h3>Eclipse Temurin G1</h3>
+
+                    <div class="metrics-grid">
+                        <div class="metric-card">
+                            <h4>GC Pause (P99)</h4>
+                            <div class="metric-value g1-value" id="g1GCPause">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Total Pauses</h4>
+                            <div class="metric-value g1-value" id="g1TotalPauses">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Heap Usage</h4>
+                            <div class="metric-value g1-value" id="g1HeapUsage">-</div>
+                        </div>
+                        <div class="metric-card">
+                            <h4>Collections</h4>
+                            <div class="metric-value g1-value" id="g1Collections">-</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container">
+                        <canvas id="g1Chart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Comparison Delta -->
+            <section class="comparison-delta">
+                <h2>Performance Delta</h2>
+                <div class="delta-grid">
+                    <div class="delta-card">
+                        <h4>GC Pause Difference</h4>
+                        <div class="delta-value" id="pauseDelta">-</div>
+                    </div>
+                    <div class="delta-card">
+                        <h4>Heap Usage Difference</h4>
+                        <div class="delta-value" id="heapDelta">-</div>
+                    </div>
+                    <div class="delta-card">
+                        <h4>Collection Rate Difference</h4>
+                        <div class="delta-value" id="collectionDelta">-</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Dual Cluster Stress Test -->
+            <section class="dual-test-section">
+                <h2>Parallel Stress Test</h2>
+                <form id="dualTestForm" class="dual-test-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Concurrent Requests (per cluster)</label>
+                            <input type="number" id="dualRequests" value="100" min="1" max="10000" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label>User ID</label>
+                            <input type="number" id="dualUserId" value="1" min="1" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="startDualTest" class="btn btn-primary">Start Dual Test</button>
+                        <button type="button" id="cancelDualTest" class="btn btn-secondary" disabled>Cancel Both</button>
+                    </div>
+                </form>
+
+                <div class="dual-test-progress" id="dualTestProgress" style="display: none;">
+                    <div class="progress-row">
+                        <span class="progress-label">C4 Progress:</span>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar c4-bar" id="c4Progress"></div>
+                        </div>
+                        <span class="progress-text" id="c4ProgressText">0%</span>
+                    </div>
+                    <div class="progress-row">
+                        <span class="progress-label">G1 Progress:</span>
+                        <div class="progress-bar-container">
+                            <div class="progress-bar g1-bar" id="g1Progress"></div>
+                        </div>
+                        <span class="progress-text" id="g1ProgressText">0%</span>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer>
+        <p>Spring WebFlux + R2DBC | Azul C4 vs G1GC Performance Comparison</p>
+    </footer>
+
+    <script>
+// Chart instances
+let c4Chart, g1Chart;
+const c4Data = [];
+const g1Data = [];
+const labels = [];
+
+// Initialize charts
+function initCharts() {
+    const c4Ctx = document.getElementById('c4Chart').getContext('2d');
+    const g1Ctx = document.getElementById('g1Chart').getContext('2d');
+
+    c4Chart = new Chart(c4Ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'GC Pause (ms)',
+                data: c4Data,
+                borderColor: 'rgb(0, 212, 255)',
+                backgroundColor: 'rgba(0, 212, 255, 0.1)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+
+    g1Chart = new Chart(g1Ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [{
+                label: 'GC Pause (ms)',
+                data: g1Data,
+                borderColor: 'rgb(255, 107, 53)',
+                backgroundColor: 'rgba(255, 107, 53, 0.1)',
+                tension: 0.1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true }
+            }
+        }
+    });
+}
+
+// Fetch metrics from cluster
+async function fetchMetrics(cluster, port) {
+    const url = 'http://localhost:' + port + '/actuator/metrics/jvm.gc.pause';
+    try {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('Failed to fetch');
+        return await response.json();
+    } catch (error) {
+        console.error('Error fetching from ' + cluster + ':', error);
+        return null;
+    }
+}
+
+// Update cluster status
+async function updateClusterStatus() {
+    const c4Port = document.getElementById('c4Instance').value;
+    const g1Port = document.getElementById('g1Instance').value;
+
+    // Update C4 status
+    const c4Health = await fetch('http://localhost:' + c4Port + '/actuator/health')
+        .then(r => r.json())
+        .catch(() => ({status: 'DOWN'}));
+
+    updateStatusBadge('c4Status', c4Health.status);
+
+    // Update G1 status
+    const g1Health = await fetch('http://localhost:' + g1Port + '/actuator/health')
+        .then(r => r.json())
+        .catch(() => ({status: 'DOWN'}));
+
+    updateStatusBadge('g1Status', g1Health.status);
+}
+
+function updateStatusBadge(elementId, status) {
+    const badge = document.getElementById(elementId);
+    const dot = badge.querySelector('.status-dot');
+    const text = badge.querySelector('.status-text');
+
+    if (status === 'UP') {
+        dot.className = 'status-dot up';
+        text.textContent = 'Healthy';
+    } else {
+        dot.className = 'status-dot down';
+        text.textContent = 'Down';
+    }
+}
+
+// Update metrics display
+async function updateMetrics() {
+    const c4Port = document.getElementById('c4Instance').value;
+    const g1Port = document.getElementById('g1Instance').value;
+
+    const [c4Metrics, g1Metrics] = await Promise.all([
+        fetchMetrics('c4', c4Port),
+        fetchMetrics('g1', g1Port)
+    ]);
+
+    if (c4Metrics) {
+        updateC4Metrics(c4Metrics);
+    }
+    if (g1Metrics) {
+        updateG1Metrics(g1Metrics);
+    }
+
+    updateDelta(c4Metrics, g1Metrics);
+}
+
+function updateC4Metrics(metrics) {
+    const measurements = metrics.measurements || [];
+    const maxPause = measurements.find(m => m.statistic === 'MAX')?.value || 0;
+    const totalTime = measurements.find(m => m.statistic === 'TOTAL')?.value || 0;
+    const count = measurements.find(m => m.statistic === 'COUNT')?.value || 0;
+
+    document.getElementById('c4GCPause').textContent = (maxPause / 1_000_000).toFixed(2) + 'ms';
+    document.getElementById('c4TotalPauses').textContent = (totalTime / 1_000_000).toFixed(2) + 's';
+    document.getElementById('c4Collections').textContent = count;
+
+    // Update chart
+    const now = new Date().toLocaleTimeString();
+    labels.push(now);
+    c4Data.push(maxPause / 1_000_000);
+
+    if (labels.length > 50) {
+        labels.shift();
+        c4Data.shift();
+        g1Data.shift();
+    }
+
+    c4Chart.update();
+}
+
+function updateG1Metrics(metrics) {
+    const measurements = metrics.measurements || [];
+    const maxPause = measurements.find(m => m.statistic === 'MAX')?.value || 0;
+    const totalTime = measurements.find(m => m.statistic === 'TOTAL')?.value || 0;
+    const count = measurements.find(m => m.statistic === 'COUNT')?.value || 0;
+
+    document.getElementById('g1GCPause').textContent = (maxPause / 1_000_000).toFixed(2) + 'ms';
+    document.getElementById('g1TotalPauses').textContent = (totalTime / 1_000_000).toFixed(2) + 's';
+    document.getElementById('g1Collections').textContent = count;
+
+    // Update chart
+    const maxPauseMs = maxPause / 1_000_000;
+    g1Data.push(maxPauseMs);
+    g1Chart.update();
+}
+
+function updateDelta(c4Metrics, g1Metrics) {
+    if (!c4Metrics || !g1Metrics) return;
+
+    const c4Max = (c4Metrics.measurements?.find(m => m.statistic === 'MAX')?.value || 0) / 1_000_000;
+    const g1Max = (g1Metrics.measurements?.find(m => m.statistic === 'MAX')?.value || 0) / 1_000_000;
+
+    const diff = g1Max - c4Max;
+    const deltaEl = document.getElementById('pauseDelta');
+
+    if (diff > 0) {
+        deltaEl.textContent = '+' + diff.toFixed(2) + 'ms (G1 slower)';
+        deltaEl.className = 'delta-value negative';
+    } else {
+        deltaEl.textContent = Math.abs(diff).toFixed(2) + 'ms (C4 slower)';
+        deltaEl.className = 'delta-value positive';
+    }
+}
+
+// Dual test form submission
+document.getElementById('dualTestForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const requests = parseInt(document.getElementById('dualRequests').value);
+    const userId = parseInt(document.getElementById('dualUserId').value);
+    const c4Port = document.getElementById('c4Instance').value;
+    const g1Port = document.getElementById('g1Instance').value;
+
+    // Start both tests
+    Promise.all([
+        fetch('/stress-test/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                targetUrl: 'http://localhost:' + c4Port,
+                userId,
+                concurrentRequests: requests,
+                symbol: 'BTC',
+                payWith: 'USD',
+                quantity: 1.0,
+                timeoutMs: 30000
+            })
+        }),
+        fetch('/stress-test/start', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                targetUrl: 'http://localhost:' + g1Port,
+                userId,
+                concurrentRequests: requests,
+                symbol: 'BTC',
+                payWith: 'USD',
+                quantity: 1.0,
+                timeoutMs: 30000
+            })
+        })
+    ]).then(() => {
+        document.getElementById('dualTestProgress').style.display = 'block';
+        document.getElementById('startDualTest').disabled = true;
+        document.getElementById('cancelDualTest').disabled = false;
+    });
+});
+
+// Instance change handlers
+document.getElementById('c4Instance').addEventListener('change', updateClusterStatus);
+document.getElementById('g1Instance').addEventListener('change', updateClusterStatus);
+
+// Initialize
+initCharts();
+updateClusterStatus();
+setInterval(updateMetrics, 2000);
+    </script>
+</body>
+</html>

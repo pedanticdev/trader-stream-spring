@@ -1,21 +1,30 @@
 package com.fintech.trading.domain;
 
-import jakarta.persistence.*;
+import org.springframework.data.annotation.Id;
+import org.springframework.data.relational.core.mapping.Column;
+import org.springframework.data.relational.core.mapping.Table;
 import lombok.Data;
+import lombok.AllArgsConstructor;
+import lombok.NoArgsConstructor;
+
 import java.math.BigDecimal;
 
-@Entity
-@Table(name = "portfolios")
+@Table("PORTFOLIOS")
 @Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class Portfolio {
+
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column("ID")
     private Long id;
 
+    @Column("USER_ID")
     private Long userId;
 
+    @Column("ASSET_SYMBOL")
     private String assetSymbol;
 
-    @Column(precision = 19, scale = 4)
+    @Column("QUANTITY")
     private BigDecimal quantity;
 }
