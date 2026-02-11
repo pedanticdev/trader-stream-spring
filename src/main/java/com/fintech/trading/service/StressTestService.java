@@ -83,10 +83,15 @@ public class StressTestService {
 
         String cluster = determineCluster(targetUrl);
 
+        // Determine total requests for status
+        int totalRequests = request.isDurationBased()
+                ? request.getDurationSeconds() * request.getRequestsPerSecond()
+                : request.getConcurrentRequests();
+
         StressTestStatus initialStatus = StressTestStatus.builder()
                 .testId(testId)
                 .state(StressTestStatus.TestState.STARTED)
-                .totalRequests(request.getConcurrentRequests())
+                .totalRequests(totalRequests)
                 .targetUrl(targetUrl)
                 .cluster(cluster)
                 .startTime(Instant.now())
@@ -95,12 +100,17 @@ public class StressTestService {
         // Broadcast initial status
         websocketHandler.broadcast("TEST_START", initialStatus);
 
-        // Start memory pressure to stress GC during the test
-        // Use CROSS_GEN_REFS to specifically highlight G1 vs C4 differences
-        memoryPressureService.startPressure(MemoryPressureService.AllocationMode.CROSS_GEN_REFS);
+        // Start memory pressure using the configured allocation mode
+        MemoryPressureService.AllocationMode allocationMode = parseAllocationMode(request.getAllocationMode());
+        memoryPressureService.startPressure(allocationMode);
+        log.info("Started stress test {} with allocation mode: {}", testId, allocationMode);
 
         // Start the load test in the background
-        runLoadTest(testId, request, targetUrl, cluster)
+        Mono<Void> loadTest = request.isDurationBased()
+                ? runDurationBasedLoadTest(testId, request, targetUrl, cluster)
+                : runCountBasedLoadTest(testId, request, targetUrl, cluster);
+
+        loadTest
                 .doOnTerminate(() -> memoryPressureService.stopPressure())
                 .subscribe();
 
@@ -108,24 +118,75 @@ public class StressTestService {
     }
 
     /**
-     * Run the actual load test.
+     * Parse allocation mode from string.
      */
-    private Mono<Void> runLoadTest(String testId, StressTestRequest request,
-                                   String targetUrl, String cluster) {
+    private MemoryPressureService.AllocationMode parseAllocationMode(String modeName) {
+        if (modeName == null || modeName.isBlank()) {
+            return MemoryPressureService.AllocationMode.CROSS_GEN_REFS;
+        }
+        try {
+            return MemoryPressureService.AllocationMode.valueOf(modeName.toUpperCase());
+        } catch (IllegalArgumentException e) {
+            log.warn("Unknown allocation mode '{}', using CROSS_GEN_REFS", modeName);
+            return MemoryPressureService.AllocationMode.CROSS_GEN_REFS;
+        }
+    }
+
+    /**
+     * Run duration-based load test.
+     */
+    private Mono<Void> runDurationBasedLoadTest(String testId, StressTestRequest request,
+                                                 String targetUrl, String cluster) {
+        WebClient webClient = webClientBuilder.baseUrl(targetUrl).build();
+
+        Duration testDuration = Duration.ofSeconds(request.getDurationSeconds());
+        int requestsPerSecond = request.getRequestsPerSecond();
+        long intervalMs = 1000L / requestsPerSecond;
+
+        log.info("Starting duration-based test: {}s at {} req/sec", request.getDurationSeconds(), requestsPerSecond);
+
+        return Flux.interval(Duration.ofMillis(intervalMs))
+                .take(testDuration)
+                .flatMap(i -> executeTrade(webClient, request, cluster)
+                        .doOnSuccess(v -> {
+                            successCount.incrementAndGet();
+                            activeRequests.decrementAndGet();
+                        })
+                        .doOnError(e -> {
+                            failureCount.incrementAndGet();
+                            activeRequests.decrementAndGet();
+                        })
+                        .onErrorResume(e -> Mono.empty()),
+                        request.getMaxConcurrency())
+                .then()
+                .doOnTerminate(() -> {
+                    currentState = StressTestStatus.TestState.COMPLETED;
+                    broadcastComplete(testId, targetUrl, cluster);
+                })
+                .doOnError(e -> {
+                    currentState = StressTestStatus.TestState.FAILED;
+                    broadcastError(testId, targetUrl, cluster, e.getMessage());
+                });
+    }
+
+    /**
+     * Run count-based load test (legacy behavior).
+     */
+    private Mono<Void> runCountBasedLoadTest(String testId, StressTestRequest request,
+                                              String targetUrl, String cluster) {
         WebClient webClient = webClientBuilder
                 .baseUrl(targetUrl)
                 .build();
 
         int totalRequests = request.getConcurrentRequests();
-        int progressThreshold = Math.max(1, totalRequests / 10); // Broadcast every 10%
+        int progressThreshold = Math.max(1, totalRequests / 10);
 
         return Flux.range(0, totalRequests)
                 .flatMap(i -> executeTrade(webClient, request, cluster)
                         .doOnSuccess(v -> {
                             int successes = successCount.incrementAndGet();
-                            long remaining = activeRequests.decrementAndGet();
+                            activeRequests.decrementAndGet();
 
-                            // Broadcast progress at thresholds
                             if (successes % progressThreshold == 0 || successes == totalRequests) {
                                 broadcastProgress(testId, targetUrl, cluster);
                             }
@@ -135,7 +196,7 @@ public class StressTestService {
                             activeRequests.decrementAndGet();
                             log.debug("Trade failed: {}", e.getMessage());
                         })
-                        .onErrorResume(e -> Mono.empty()) // Don't propagate errors
+                        .onErrorResume(e -> Mono.empty())
                 )
                 .then()
                 .doOnTerminate(() -> {
@@ -258,6 +319,7 @@ public class StressTestService {
         }
 
         currentState = StressTestStatus.TestState.CANCELLED;
+        memoryPressureService.stopPressure();
         broadcastCancel(currentTestId);
 
         return Mono.empty();
@@ -280,7 +342,6 @@ public class StressTestService {
      */
     private String determineCluster(String targetUrl) {
         if (targetUrl.contains(":808") || targetUrl.contains(":908")) {
-            // Extract port to determine cluster
             int portStart = targetUrl.lastIndexOf(':');
             if (portStart > 0) {
                 String port = targetUrl.substring(portStart + 1, portStart + 5);

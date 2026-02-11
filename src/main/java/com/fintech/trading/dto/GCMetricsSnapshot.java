@@ -41,6 +41,11 @@ public class GCMetricsSnapshot {
     private String jvmType;
 
     /**
+     * Detected collector type (G1, C4, ZGC, Shenandoah, etc.).
+     */
+    private String collectorType;
+
+    /**
      * Per-GC collector statistics.
      */
     @Builder.Default
@@ -88,10 +93,45 @@ public class GCMetricsSnapshot {
     private double maxPauseMs;
 
     /**
+     * Average GC pause time in milliseconds.
+     */
+    private double avgPauseMs;
+
+    /**
      * Additional raw metrics for detailed analysis.
      */
     @Builder.Default
     private Map<String, Object> rawMetrics = Map.of();
+
+    // === NEW FIELDS ===
+
+    /**
+     * Allocation rate in bytes per second.
+     */
+    private long allocationRateBytesPerSec;
+
+    /**
+     * Allocation rate in MB per second.
+     */
+    private double allocationRateMBPerSec;
+
+    /**
+     * GC cause counts (e.g., "Allocation Failure": 10, "System.gc()": 2).
+     */
+    @Builder.Default
+    private Map<String, Long> gcCauseCounts = Map.of();
+
+    /**
+     * Per-pool memory statistics.
+     */
+    @Builder.Default
+    private List<MemoryPoolStats> memoryPools = List.of();
+
+    /**
+     * Exact SLA violation counts from histogram.
+     */
+    @Builder.Default
+    private ExactSLACounts exactSLACounts = new ExactSLACounts();
 
     /**
      * Statistics for a single GC collector.
@@ -131,10 +171,15 @@ public class GCMetricsSnapshot {
          * Last GC pause time in milliseconds.
          */
         private long lastPauseMs;
+
+        /**
+         * Cause of the most recent GC (e.g., "Allocation Failure", "System.gc()").
+         */
+        private String lastGcCause;
     }
 
     /**
-     * SLA violation counts.
+     * SLA violation counts (legacy approximation).
      */
     @Data
     @Builder
@@ -165,5 +210,90 @@ public class GCMetricsSnapshot {
          */
         @Builder.Default
         private long exceeds100ms = 0;
+    }
+
+    /**
+     * Exact SLA violation counts from histogram.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ExactSLACounts {
+
+        @Builder.Default
+        private long exceeds1ms = 0;
+
+        @Builder.Default
+        private long exceeds10ms = 0;
+
+        @Builder.Default
+        private long exceeds50ms = 0;
+
+        @Builder.Default
+        private long exceeds100ms = 0;
+
+        @Builder.Default
+        private long exceeds500ms = 0;
+
+        @Builder.Default
+        private long exceeds1000ms = 0;
+
+        /**
+         * Calculate an SLA score (0-100, higher is better).
+         */
+        public double calculateScore() {
+            long total = exceeds1ms + exceeds10ms + exceeds50ms + exceeds100ms + exceeds500ms + exceeds1000ms;
+            if (total == 0) return 100.0;
+
+            double penalty = (exceeds1ms * 0.1) +
+                            (exceeds10ms * 0.5) +
+                            (exceeds50ms * 2.0) +
+                            (exceeds100ms * 5.0) +
+                            (exceeds500ms * 20.0) +
+                            (exceeds1000ms * 50.0);
+
+            return Math.max(0, 100.0 - (penalty / total));
+        }
+    }
+
+    /**
+     * Memory pool statistics.
+     */
+    @Data
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MemoryPoolStats {
+
+        /**
+         * Pool name (e.g., "G1 Eden Space", "Metaspace").
+         */
+        private String name;
+
+        /**
+         * Pool type ("Heap" or "Non-Heap").
+         */
+        private String type;
+
+        /**
+         * Currently used bytes.
+         */
+        private long used;
+
+        /**
+         * Committed bytes (reserved from OS).
+         */
+        private long committed;
+
+        /**
+         * Maximum bytes.
+         */
+        private long max;
+
+        /**
+         * Usage as percentage of max.
+         */
+        private double usagePercent;
     }
 }

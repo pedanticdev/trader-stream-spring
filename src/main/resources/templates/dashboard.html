@@ -426,8 +426,50 @@
                             </select>
                         </div>
                         <div class="form-group">
+                            <label>Test Mode</label>
+                            <select id="testMode">
+                                <option value="count">Request Count</option>
+                                <option value="duration">Duration (seconds)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row" id="countModeRow">
+                        <div class="form-group">
                             <label>Requests</label>
                             <input type="number" id="concurrentRequests" value="100" min="1" max="10000">
+                        </div>
+                        <div class="form-group">
+                            <label>Concurrency</label>
+                            <input type="number" id="maxConcurrency" value="16" min="1" max="100">
+                        </div>
+                    </div>
+                    <div class="form-row hidden" id="durationModeRow">
+                        <div class="form-group">
+                            <label>Duration (sec)</label>
+                            <input type="number" id="durationSeconds" value="30" min="1" max="600">
+                        </div>
+                        <div class="form-group">
+                            <label>Warmup (sec)</label>
+                            <input type="number" id="warmupSeconds" value="5" min="0" max="60">
+                        </div>
+                        <div class="form-group">
+                            <label>Req/Sec</label>
+                            <input type="number" id="requestsPerSecond" value="100" min="1" max="1000">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Allocation Mode</label>
+                            <select id="allocationMode">
+                                <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs (G1 vs C4)</option>
+                                <option value="STEADY_LOAD">Steady Load</option>
+                                <option value="PROMOTION_STORM">Promotion Storm</option>
+                                <option value="FRAGMENTATION">Fragmentation</option>
+                                <option value="HUMONGOUS">Humongous Objects</option>
+                                <option value="METASPACE_PRESSURE">Metaspace Pressure</option>
+                                <option value="DIRECT_MEMORY">Direct Memory</option>
+                                <option value="SAFEPOINT_STRESS">Safepoint Stress</option>
+                            </select>
                         </div>
                     </div>
                     <div class="form-row">
@@ -462,6 +504,10 @@
                             <option value="PROMOTION_STORM">Promotion Storm (50% survival rate)</option>
                             <option value="FRAGMENTATION">Fragmentation (small objects 100-1000 bytes)</option>
                             <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs (G1 vs C4 comparison)</option>
+                            <option value="HUMONGOUS">Humongous Objects (1-4 MB, G1 region allocation)</option>
+                            <option value="METASPACE_PRESSURE">Metaspace Pressure (dynamic class loading)</option>
+                            <option value="DIRECT_MEMORY">Direct Memory (off-heap ByteBuffer)</option>
+                            <option value="SAFEPOINT_STRESS">Safepoint Stress (time-to-safepoint)</option>
                         </select>
                     </div>
                 </div>
@@ -505,6 +551,10 @@
             <h3>GC Metrics (Real-time)</h3>
             <div class="gc-grid">
                 <div class="gc-metric">
+                    <h4>Collector</h4>
+                    <div class="value" id="collectorType" style="font-size: 0.875rem;">-</div>
+                </div>
+                <div class="gc-metric">
                     <h4>P99 Pause</h4>
                     <div class="value" id="gcPauseP99">-</div>
                 </div>
@@ -519,6 +569,18 @@
                 <div class="gc-metric">
                     <h4>Heap Usage</h4>
                     <div class="value" id="heapUsage">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>Alloc Rate</h4>
+                    <div class="value" id="allocRate">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>SLA Score</h4>
+                    <div class="value" id="slaScore">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>Last GC Cause</h4>
+                    <div class="value" id="lastGcCause" style="font-size: 0.75rem;">-</div>
                 </div>
             </div>
         </div>
@@ -678,16 +740,25 @@ document.getElementById('quickTradeForm').addEventListener('submit', async funct
 document.getElementById('stressTestForm').addEventListener('submit', async function(e) {
     e.preventDefault();
 
-    const formData = new FormData(e.target);
+    const testMode = document.getElementById('testMode').value;
     const request = {
-        targetUrl: formData.get('targetUrl') || null,
-        userId: parseInt(document.getElementById('tradeUserId') || document.getElementById('stressUserId')?.value || 1),
+        targetUrl: document.getElementById('targetUrl').value || null,
+        userId: parseInt(document.getElementById('tradeUserId')?.value || 1),
         concurrentRequests: parseInt(document.getElementById('concurrentRequests').value),
         symbol: document.getElementById('stressSymbol').value,
         payWith: document.getElementById('stressPayWith').value,
         quantity: parseFloat(document.getElementById('stressQuantity').value),
-        timeoutMs: 30000
+        timeoutMs: 30000,
+        allocationMode: document.getElementById('allocationMode').value,
+        maxConcurrency: parseInt(document.getElementById('maxConcurrency').value)
     };
+
+    // Add duration-based fields if in duration mode
+    if (testMode === 'duration') {
+        request.durationSeconds = parseInt(document.getElementById('durationSeconds').value);
+        request.warmupSeconds = parseInt(document.getElementById('warmupSeconds').value);
+        request.requestsPerSecond = parseInt(document.getElementById('requestsPerSecond').value);
+    }
 
     disableButtons();
     currentTestStartTime = Date.now();
@@ -709,6 +780,19 @@ document.getElementById('stressTestForm').addEventListener('submit', async funct
     } catch (error) {
         showError('Error: ' + error.message);
         enableButtons();
+    }
+});
+
+// Test mode toggle
+document.getElementById('testMode').addEventListener('change', function(e) {
+    const countRow = document.getElementById('countModeRow');
+    const durationRow = document.getElementById('durationModeRow');
+    if (e.target.value === 'duration') {
+        countRow.classList.add('hidden');
+        durationRow.classList.remove('hidden');
+    } else {
+        countRow.classList.remove('hidden');
+        durationRow.classList.add('hidden');
     }
 });
 
@@ -804,12 +888,58 @@ function updateTestStatus(status) {
 }
 
 function updateGCMetrics(metrics) {
+    // Update collector type
+    if (metrics.collectorType) {
+        document.getElementById('collectorType').textContent = metrics.collectorType;
+    }
+
+    // Update P99 pause
     if (metrics.p99PauseMs > 0) {
         document.getElementById('gcPauseP99').textContent = metrics.p99PauseMs.toFixed(2) + 'ms';
     }
+
+    // Update total GC time
     document.getElementById('totalGCTime').textContent = (metrics.totalPauseTimeMs / 1000).toFixed(2) + 's';
+
+    // Update collection count
     document.getElementById('gcCollections').textContent = metrics.totalCollectionCount;
+
+    // Update heap usage
     document.getElementById('heapUsage').textContent = metrics.heapUsagePercent.toFixed(1) + '%';
+
+    // Update allocation rate (new)
+    if (metrics.allocationRateMBPerSec > 0) {
+        document.getElementById('allocRate').textContent = metrics.allocationRateMBPerSec.toFixed(1) + ' MB/s';
+    } else {
+        document.getElementById('allocRate').textContent = '-';
+    }
+
+    // Update SLA score (new)
+    if (metrics.exactSLACounts) {
+        const slaCounts = metrics.exactSLACounts;
+        const total = slaCounts.exceeds1ms || 0;
+        let score = 100;
+        if (total > 0) {
+            const penalty = (slaCounts.exceeds1ms * 0.1) +
+                           (slaCounts.exceeds10ms * 0.5) +
+                           (slaCounts.exceeds50ms * 2.0) +
+                           (slaCounts.exceeds100ms * 5.0) +
+                           (slaCounts.exceeds500ms * 20.0) +
+                           (slaCounts.exceeds1000ms * 50.0);
+            score = Math.max(0, 100 - (penalty / total));
+        }
+        const slaEl = document.getElementById('slaScore');
+        slaEl.textContent = score.toFixed(1);
+        slaEl.style.color = score >= 90 ? 'var(--success)' : score >= 70 ? 'var(--warning)' : 'var(--error)';
+    }
+
+    // Update last GC cause (new)
+    if (metrics.collectors && metrics.collectors.length > 0) {
+        const lastCollector = metrics.collectors[metrics.collectors.length - 1];
+        if (lastCollector.lastGcCause) {
+            document.getElementById('lastGcCause').textContent = lastCollector.lastGcCause;
+        }
+    }
 
     // Update chart
     const now = new Date().toLocaleTimeString();
