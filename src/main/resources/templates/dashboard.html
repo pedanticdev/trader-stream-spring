@@ -17,6 +17,7 @@
         }
 
         :root {
+            /* Dark theme (default) */
             --bg-primary: #0a0a0f;
             --bg-secondary: #14141c;
             --bg-card: #1a1a24;
@@ -30,12 +31,28 @@
             --warning: #ffa502;
         }
 
+        /* Light theme */
+        [data-theme="light"] {
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border: #e0e0e8;
+            --text-primary: #1a1a2e;
+            --text-secondary: #6b6b7a;
+            --accent: #0066cc;
+            --accent-secondary: #cc5500;
+            --success: #00aa66;
+            --error: #cc3333;
+            --warning: #cc7700;
+        }
+
         body {
             font-family: 'JetBrains Mono', 'Fira Code', monospace;
             background: var(--bg-primary);
             color: var(--text-primary);
             line-height: 1.6;
             min-height: 100vh;
+            transition: background 0.3s, color 0.3s;
         }
 
         header {
@@ -78,6 +95,27 @@
             padding: 2rem;
             max-width: 1600px;
             margin: 0 auto;
+        }
+
+        /* Theme Toggle */
+        .theme-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--bg-secondary);
+        }
+
+        .theme-icon {
+            font-size: 1rem;
         }
 
         /* Action Cards */
@@ -163,7 +201,7 @@
         }
 
         .btn-primary:hover:not(:disabled) {
-            background: #00b8e6;
+            filter: brightness(0.9);
         }
 
         .btn-secondary {
@@ -323,10 +361,15 @@
     <header>
         <div class="header-content">
             <h1>HFT Trading Engine</h1>
-            <nav class="main-nav">
-                <a href="/" class="nav-link active">Dashboard</a>
-                <a href="/compare" class="nav-link">Compare Clusters</a>
-            </nav>
+            <div style="display: flex; align-items: center; gap: 1.5rem;">
+                <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                    <span class="theme-icon" id="themeIcon">🌙</span>
+                </button>
+                <nav class="main-nav">
+                    <a href="/" class="nav-link active">Dashboard</a>
+                    <a href="/compare" class="nav-link">Compare Clusters</a>
+                </nav>
+            </div>
         </div>
     </header>
 
@@ -490,12 +533,46 @@
     </main>
 
     <script>
-// WebSocket connection
-const ws = new WebSocket('ws://' + window.location.host + '/ws/stress-test');
+// Chart variables (declare before theme toggle)
 let gcChart;
 let gcData = [];
 let gcLabels = [];
 let currentTestStartTime = null;
+
+// Theme Toggle
+const themeToggle = document.getElementById('themeToggle');
+const themeIcon = document.getElementById('themeIcon');
+const html = document.documentElement;
+
+// Load saved theme or default to dark
+const savedTheme = localStorage.getItem('theme') || 'dark';
+setTheme(savedTheme);
+
+themeToggle.addEventListener('click', () => {
+    const currentTheme = html.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+});
+
+function setTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    themeIcon.textContent = theme === 'dark' ? '🌙' : '☀️';
+
+    // Update chart colors if chart exists
+    if (gcChart) {
+        const isDark = theme === 'dark';
+        gcChart.options.scales.y.grid.color = isDark ? '#2a2a38' : '#e0e0e8';
+        gcChart.options.scales.y.ticks.color = isDark ? '#9898a8' : '#6b6b7a';
+        gcChart.options.scales.x.grid.color = isDark ? '#2a2a38' : '#e0e0e8';
+        gcChart.options.scales.x.ticks.color = isDark ? '#9898a8' : '#6b6b7a';
+        gcChart.options.plugins.legend.labels.color = isDark ? '#e8e8f0' : '#1a1a2e';
+        gcChart.update('none');
+    }
+}
+
+// WebSocket connection
+const ws = new WebSocket('ws://' + window.location.host + '/ws/stress-test');
 
 ws.onmessage = function(event) {
     const message = JSON.parse(event.data);

@@ -19,13 +19,17 @@
 <body class="compare-mode">
     <header>
         <div class="header-content">
-            <h1>HFT Trading Engine - Stress Test UI</h1>
-            <p class="subtitle">Side-by-side GC Performance Comparison</p>
+            <h1>HFT Trading Engine</h1>
+            <div style="display: flex; align-items: center; gap: 1.5rem;">
+                <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                    <span class="theme-icon" id="themeIcon">🌙</span>
+                </button>
+                <nav class="main-nav">
+                    <a href="/" class="nav-link">Dashboard</a>
+                    <a href="/compare" class="nav-link active">Compare</a>
+                </nav>
+            </div>
         </div>
-        <nav class="main-nav">
-            <a href="/" class="nav-link">Dashboard</a>
-            <a href="/compare" class="nav-link active">Compare</a>
-        </nav>
     </header>
 
     <main class="compare-page">
@@ -186,11 +190,45 @@
     </footer>
 
     <script>
-// Chart instances
+// Chart instances (declare before theme toggle)
 let c4Chart, g1Chart;
 const c4Data = [];
 const g1Data = [];
 const labels = [];
+
+// Theme Toggle (load before other scripts)
+const themeToggle = document.getElementById('themeToggle');
+const themeIcon = document.getElementById('themeIcon');
+const html = document.documentElement;
+
+// Load saved theme or default to dark
+const savedTheme = localStorage.getItem('theme') || 'dark';
+setTheme(savedTheme);
+
+themeToggle.addEventListener('click', () => {
+    const currentTheme = html.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+});
+
+function setTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    themeIcon.textContent = theme === 'dark' ? '🌙' : '☀️';
+
+    // Update chart colors if charts exist
+    [c4Chart, g1Chart].forEach(chart => {
+        if (chart) {
+            const isDark = theme === 'dark';
+            chart.options.scales.y.grid.color = isDark ? '#2a2a38' : '#e0e0e8';
+            chart.options.scales.y.ticks.color = isDark ? '#9898a8' : '#6b6b7a';
+            chart.options.scales.x.grid.color = isDark ? '#2a2a38' : '#e0e0e8';
+            chart.options.scales.x.ticks.color = isDark ? '#9898a8' : '#6b6b7a';
+            chart.options.plugins.legend.labels.color = isDark ? '#e8e8f0' : '#1a1a2e';
+            chart.update('none');
+        }
+    });
+}
 
 // Initialize charts
 function initCharts() {
