@@ -27,6 +27,7 @@ public record GCMetrics(
     long totalPauseTimeMs,
     long totalCollectionCount,
     double p99PauseMs,
+    double p999PauseMs,
     double maxPauseMs,
     double avgPauseMs,
 
@@ -105,7 +106,7 @@ public record GCMetrics(
         Instant.now(), "", "", "",
         0, 0, 0,
         MemoryPoolMetrics.EMPTY,
-        0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0,
         0, 0,
         Map.of(),
         SLACounts.EMPTY,

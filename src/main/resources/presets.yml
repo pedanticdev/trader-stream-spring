@@ -1,0 +1,73 @@
+# Demo Preset Configuration for trader-stream-spring
+# Each preset defines a test scenario to demonstrate GC differences
+
+presets:
+  - id: MARKET_OPEN_SPIKE
+    displayName: "Market Open Spike"
+    description: "Simulates NYSE open with 5x allocation surge. C4 handles burst smoothly; G1 stutters."
+    category: demo
+    allocationMode: GROWING_HEAP
+    durationSeconds: 30
+    warmupSeconds: 5
+    concurrentThreads: 8
+    expectedImpact: High
+
+  - id: EXECUTIVE_30_SEC
+    displayName: "Executive Demo (30s)"
+    description: "Quick demo for executive meetings. Shows clear C4 vs G1 difference in 30 seconds."
+    category: demo
+    allocationMode: PROMOTION_STORM
+    durationSeconds: 30
+    warmupSeconds: 3
+    concurrentThreads: 4
+    expectedImpact: High
+
+  - id: TRADING_DAY_STRESS
+    displayName: "Trading Day Stress"
+    description: "Full trading day simulation with mixed scenarios. Tests old gen collection efficiency."
+    category: stress
+    allocationMode: STEADY_LOAD
+    durationSeconds: 180
+    warmupSeconds: 10
+    concurrentThreads: 16
+    expectedImpact: Very High
+
+  - id: FRAGMENTATION_HELL
+    displayName: "Fragmentation Hell"
+    description: "Worst-case scenario for G1 - pure fragmentation. C4's compaction shows no pauses."
+    category: stress
+    allocationMode: FRAGMENTATION
+    durationSeconds: 120
+    warmupSeconds: 5
+    concurrentThreads: 8
+    expectedImpact: High
+
+  - id: CROSS_GEN_REFS_STRESS
+    displayName: "Cross-Gen References"
+    description: "Many old-to-young references - stresses G1 remembered sets. C4 has no remembered sets."
+    category: comparison
+    allocationMode: CROSS_GEN_REFS
+    durationSeconds: 60
+    warmupSeconds: 5
+    concurrentThreads: 8
+    expectedImpact: Very High
+
+  - id: HUMONGOUS_ALLOC
+    displayName: "Humongous Allocation"
+    description: "Large objects force G1 humongous region allocation. C4 handles large objects concurrently."
+    category: comparison
+    allocationMode: HUMONGOUS
+    durationSeconds: 45
+    warmupSeconds: 3
+    concurrentThreads: 4
+    expectedImpact: Medium
+
+  - id: FULL_DAY
+    displayName: "Full Day Simulation"
+    description: "Complete 6.5 hour trading session condensed to 5 minutes. Comprehensive picture."
+    category: stress
+    allocationMode: GROWING_HEAP
+    durationSeconds: 300
+    warmupSeconds: 10
+    concurrentThreads: 16
+    expectedImpact: Very High

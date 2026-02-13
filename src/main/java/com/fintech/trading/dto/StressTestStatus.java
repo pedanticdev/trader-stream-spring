@@ -40,6 +40,12 @@ public class StressTestStatus {
     private int failureCount = 0;
 
     /**
+     * Number of dropped requests (backpressure).
+     */
+    @Builder.Default
+    private int droppedCount = 0;
+
+    /**
      * Number of currently active requests.
      */
     @Builder.Default
@@ -101,6 +107,14 @@ public class StressTestStatus {
     public double getSuccessRate() {
         int total = successCount + failureCount;
         return total > 0 ? (successCount * 100.0) / total : 0;
+    }
+
+    /**
+     * Calculate drop rate as percentage.
+     */
+    public double getDropRate() {
+        int attempted = successCount + failureCount + droppedCount;
+        return attempted > 0 ? (droppedCount * 100.0) / attempted : 0;
     }
 
     /**

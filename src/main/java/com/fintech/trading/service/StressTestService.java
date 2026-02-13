@@ -37,6 +37,7 @@ public class StressTestService {
     // Current test state (atomic for thread-safe updates)
     private final AtomicInteger successCount = new AtomicInteger(0);
     private final AtomicInteger failureCount = new AtomicInteger(0);
+    private final AtomicInteger droppedCount = new AtomicInteger(0);
     private final AtomicLong activeRequests = new AtomicLong(0);
     private volatile String currentTestId = null;
     private volatile StressTestStatus.TestState currentState = StressTestStatus.TestState.IDLE;
@@ -70,6 +71,7 @@ public class StressTestService {
         // Reset counters
         successCount.set(0);
         failureCount.set(0);
+        droppedCount.set(0);
         activeRequests.set(0);
 
         String testId = UUID.randomUUID().toString();
@@ -146,6 +148,7 @@ public class StressTestService {
         log.info("Starting duration-based test: {}s at {} req/sec", request.getDurationSeconds(), requestsPerSecond);
 
         return Flux.interval(Duration.ofMillis(intervalMs))
+                .onBackpressureDrop(tick -> droppedCount.incrementAndGet())
                 .take(testDuration)
                 .flatMap(i -> executeTrade(webClient, request, cluster)
                         .doOnSuccess(v -> {
@@ -261,6 +264,7 @@ public class StressTestService {
                 .state(StressTestStatus.TestState.COMPLETED)
                 .successCount(successCount.get())
                 .failureCount(failureCount.get())
+                .droppedCount(droppedCount.get())
                 .activeRequests(0)
                 .totalRequests(successCount.get() + failureCount.get())
                 .endTime(Instant.now())
@@ -269,7 +273,8 @@ public class StressTestService {
                 .build();
 
         websocketHandler.broadcast("TEST_COMPLETE", status);
-        log.info("Test completed: {} successes, {} failures", successCount.get(), failureCount.get());
+        log.info("Test completed: {} successes, {} failures, {} dropped",
+                successCount.get(), failureCount.get(), droppedCount.get());
     }
 
     /**
@@ -304,6 +309,7 @@ public class StressTestService {
                 .state(currentState)
                 .successCount(successCount.get())
                 .failureCount(failureCount.get())
+                .droppedCount(droppedCount.get())
                 .activeRequests(activeRequests.get())
                 .totalRequests(successCount.get() + failureCount.get())
                 .cluster(metricsCollector.getCluster())
@@ -331,6 +337,7 @@ public class StressTestService {
                 .state(StressTestStatus.TestState.CANCELLED)
                 .successCount(successCount.get())
                 .failureCount(failureCount.get())
+                .droppedCount(droppedCount.get())
                 .endTime(Instant.now())
                 .build();
 

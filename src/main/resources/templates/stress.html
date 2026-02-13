@@ -3,8 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stress Test Dashboard</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <title>GC Stress Test - HFT Engine</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <script th:inline="javascript">
+        /* <![CDATA[ */
+        const BASE_PATH = /*[[@{/}]]*/ '/';
+        /* ]]> */
+    </script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 
     <!-- Chart.js for graphs -->
     <script src="https://unpkg.com/chart.js@4.4.0"></script>
@@ -47,12 +57,17 @@
         }
 
         body {
-            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background: var(--bg-primary);
             color: var(--text-primary);
             line-height: 1.6;
             min-height: 100vh;
             transition: background 0.3s, color 0.3s;
+        }
+
+        /* Monospace for code/metrics */
+        code, .mono, .gc-metric .value, .result-value {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
         }
 
         header {
@@ -118,6 +133,54 @@
             font-size: 1rem;
         }
 
+        /* Header actions */
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .polling-control {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .polling-btn {
+            padding: 0.25rem 0.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.7rem;
+            transition: all 0.2s;
+        }
+
+        .polling-btn.active {
+            background: var(--accent);
+            color: var(--bg-primary);
+            border-color: var(--accent);
+        }
+
+        .btn-export {
+            padding: 0.5rem 1rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .btn-export:hover {
+            background: var(--bg-card);
+            color: var(--text-primary);
+        }
+
         /* Action Cards */
         .action-grid {
             display: grid;
@@ -146,6 +209,13 @@
         .action-card h2::before {
             content: '►';
             font-size: 0.75rem;
+        }
+
+        /* Section descriptions */
+        .action-card p.text-sm {
+            font-size: 0.75rem;
+            line-height: 1.4;
+            margin-bottom: 0.5rem;
         }
 
         /* Form Styles */
@@ -291,6 +361,138 @@
             color: var(--accent);
         }
 
+        /* SLA Flash Animation */
+        @keyframes slaFlash {
+            0%, 100% { background-color: var(--bg-card); border-color: var(--border); }
+            50% { background-color: rgba(255, 71, 87, 0.2); border-color: var(--error); }
+        }
+
+        .sla-violation {
+            animation: slaFlash 0.5s ease-in-out 3;
+        }
+
+        /* Presets Grid */
+        .presets-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin-top: 1rem;
+        }
+
+        /* Flip Card */
+        .flip-card {
+            perspective: 1000px;
+            height: 140px;
+        }
+
+        .flip-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .flip-card:hover .flip-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .flip-card-front, .flip-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .flip-card-front {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+        }
+
+        .flip-card-front h4 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .flip-card-front p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            flex: 1;
+        }
+
+        .flip-card-front .impact-badge {
+            font-size: 0.625rem;
+            padding: 0.125rem 0.5rem;
+            border-radius: 10px;
+            background: var(--accent);
+            color: var(--bg-primary);
+            align-self: flex-start;
+        }
+
+        .flip-card-front .impact-badge.high { background: var(--error); }
+        .flip-card-front .impact-badge.medium { background: var(--warning); }
+
+        .flip-card-back {
+            background: var(--bg-secondary);
+            border: 1px solid var(--accent);
+            transform: rotateY(180deg);
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .flip-card-back .btn {
+            font-size: 0.75rem;
+            padding: 0.5rem 1rem;
+        }
+
+        /* Business Impact Section */
+        .impact-section {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-top: 1.5rem;
+        }
+
+        .impact-section h3 {
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-bottom: 1rem;
+            color: var(--accent-secondary);
+        }
+
+        .impact-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+        }
+
+        .impact-metric {
+            text-align: center;
+            padding: 0.75rem;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+        }
+
+        .impact-metric h4 {
+            font-size: 0.625rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .impact-metric .value {
+            font-size: 1.125rem;
+            font-weight: 700;
+            color: var(--accent-secondary);
+        }
+
         /* Status Indicator */
         .status-banner {
             background: var(--bg-card);
@@ -366,8 +568,10 @@
                     <span class="theme-icon" id="themeIcon">🌙</span>
                 </button>
                 <nav class="main-nav">
-                    <a href="/" class="nav-link active">Dashboard</a>
-                    <a href="/compare" class="nav-link">Compare Clusters</a>
+                    <a th:href="@{/}" class="nav-link">Home</a>
+                    <a th:href="@{/trade}" class="nav-link">Trade</a>
+                    <a th:href="@{/stress}" class="nav-link active">GC Stress</a>
+                    <a th:href="@{/compare}" class="nav-link">Compare</a>
                 </nav>
             </div>
         </div>
@@ -413,68 +617,63 @@
                 <div id="tradeResult" class="hidden"></div>
             </div>
 
-            <!-- Stress Test -->
+            <!-- GC Stress Configuration -->
             <div class="action-card">
-                <h2>Stress Test</h2>
+                <h2>GC Stress Configuration</h2>
+                <p class="text-sm text-secondary" style="margin-bottom: 0.75rem;">Generates garbage to pressure the garbage collector during load tests.</p>
+                <div class="form-row">
+                    <div class="form-group" style="flex: 2;">
+                        <label>Allocation Pattern</label>
+                        <select id="allocationMode">
+                            <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs (G1 vs C4 comparison)</option>
+                            <option value="STEADY_LOAD">Steady Load (200 MB/s allocation)</option>
+                            <option value="PROMOTION_STORM">Promotion Storm (floods old gen)</option>
+                            <option value="FRAGMENTATION">Fragmentation (small objects)</option>
+                            <option value="HUMONGOUS">Humongous Objects (1-4 MB, G1 regions)</option>
+                            <option value="METASPACE_PRESSURE">Metaspace Pressure (class loading)</option>
+                            <option value="DIRECT_MEMORY">Direct Memory (off-heap)</option>
+                            <option value="SAFEPOINT_STRESS">Safepoint Stress (TTSP)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Load Test Configuration -->
+            <div class="action-card">
+                <h2>Load Test Configuration</h2>
+                <p class="text-sm text-secondary" style="margin-bottom: 0.75rem;">Sends concurrent trade requests to measure throughput under GC pressure.</p>
                 <form id="stressTestForm">
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Target</label>
+                            <label>Target Cluster</label>
                             <select id="targetUrl">
                                 <option value="">Local Instance</option>
-                                <option value="http://localhost:8080">Local (8080)</option>
+                                <option value="http://localhost:8080">C4 Cluster (:8080)</option>
+                                <option value="http://localhost:9080">G1 Cluster (:9080)</option>
                             </select>
                         </div>
                         <div class="form-group">
-                            <label>Test Mode</label>
-                            <select id="testMode">
-                                <option value="count">Request Count</option>
-                                <option value="duration">Duration (seconds)</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-row" id="countModeRow">
-                        <div class="form-group">
-                            <label>Requests</label>
-                            <input type="number" id="concurrentRequests" value="100" min="1" max="10000">
-                        </div>
-                        <div class="form-group">
-                            <label>Concurrency</label>
-                            <input type="number" id="maxConcurrency" value="16" min="1" max="100">
-                        </div>
-                    </div>
-                    <div class="form-row hidden" id="durationModeRow">
-                        <div class="form-group">
-                            <label>Duration (sec)</label>
-                            <input type="number" id="durationSeconds" value="30" min="1" max="600">
+                            <label>Test Duration</label>
+                            <input type="number" id="durationMinutes" value="1" min="0.5" max="10" step="0.5">
                         </div>
                         <div class="form-group">
                             <label>Warmup (sec)</label>
                             <input type="number" id="warmupSeconds" value="5" min="0" max="60">
                         </div>
+                    </div>
+                    <div class="form-row">
                         <div class="form-group">
-                            <label>Req/Sec</label>
+                            <label>Target Throughput</label>
                             <input type="number" id="requestsPerSecond" value="100" min="1" max="1000">
                         </div>
-                    </div>
-                    <div class="form-row">
                         <div class="form-group">
-                            <label>Allocation Mode</label>
-                            <select id="allocationMode">
-                                <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs (G1 vs C4)</option>
-                                <option value="STEADY_LOAD">Steady Load</option>
-                                <option value="PROMOTION_STORM">Promotion Storm</option>
-                                <option value="FRAGMENTATION">Fragmentation</option>
-                                <option value="HUMONGOUS">Humongous Objects</option>
-                                <option value="METASPACE_PRESSURE">Metaspace Pressure</option>
-                                <option value="DIRECT_MEMORY">Direct Memory</option>
-                                <option value="SAFEPOINT_STRESS">Safepoint Stress</option>
-                            </select>
+                            <label>Max Concurrency</label>
+                            <input type="number" id="maxConcurrency" value="16" min="1" max="100">
                         </div>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
-                            <label>Symbol</label>
+                            <label>Trade Symbol</label>
                             <input type="text" id="stressSymbol" value="BTC">
                         </div>
                         <div class="form-group">
@@ -482,32 +681,33 @@
                             <input type="text" id="stressPayWith" value="USD">
                         </div>
                         <div class="form-group">
-                            <label>Quantity</label>
+                            <label>Trade Size</label>
                             <input type="number" id="stressQuantity" value="0.0001" step="0.0001">
                         </div>
                     </div>
                     <div class="button-row">
-                        <button type="submit" id="startTestBtn" class="btn btn-primary">Start Stress Test</button>
+                        <button type="submit" id="startTestBtn" class="btn btn-primary">Start Load Test</button>
                         <button type="button" id="cancelTestBtn" class="btn btn-secondary" disabled>Cancel</button>
                     </div>
                 </form>
             </div>
 
-            <!-- GC Pressure -->
+            <!-- Standalone GC Pressure -->
             <div class="action-card">
-                <h2>GC Pressure</h2>
+                <h2>Manual GC Pressure</h2>
+                <p class="text-sm text-secondary" style="margin-bottom: 0.75rem;">Run GC stress without load test (for baseline measurements).</p>
                 <div class="form-row">
                     <div class="form-group" style="flex: 2;">
                         <label>Pressure Mode</label>
                         <select id="pressureMode">
-                            <option value="STEADY_LOAD">Steady Load (200 MB/sec, 512 MB live set)</option>
-                            <option value="PROMOTION_STORM">Promotion Storm (50% survival rate)</option>
-                            <option value="FRAGMENTATION">Fragmentation (small objects 100-1000 bytes)</option>
-                            <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs (G1 vs C4 comparison)</option>
-                            <option value="HUMONGOUS">Humongous Objects (1-4 MB, G1 region allocation)</option>
-                            <option value="METASPACE_PRESSURE">Metaspace Pressure (dynamic class loading)</option>
-                            <option value="DIRECT_MEMORY">Direct Memory (off-heap ByteBuffer)</option>
-                            <option value="SAFEPOINT_STRESS">Safepoint Stress (time-to-safepoint)</option>
+                            <option value="CROSS_GEN_REFS" selected>Cross-Gen Refs</option>
+                            <option value="STEADY_LOAD">Steady Load</option>
+                            <option value="PROMOTION_STORM">Promotion Storm</option>
+                            <option value="FRAGMENTATION">Fragmentation</option>
+                            <option value="HUMONGOUS">Humongous Objects</option>
+                            <option value="METASPACE_PRESSURE">Metaspace Pressure</option>
+                            <option value="DIRECT_MEMORY">Direct Memory</option>
+                            <option value="SAFEPOINT_STRESS">Safepoint Stress</option>
                         </select>
                     </div>
                 </div>
@@ -519,30 +719,26 @@
             </div>
         </div>
 
-        <!-- Results Section -->
-        <div class="results-section">
-            <div class="result-card">
-                <h3>Requests Completed</h3>
-                <div class="result-value" id="completedRequests">-</div>
-                <div class="result-subtitle" id="requestsRemaining">of <span id="totalRequests">-</span> total</div>
-            </div>
-
-            <div class="result-card">
-                <h3>Success Rate</h3>
-                <div class="result-value" id="successRate">-</div>
-                <div class="result-subtitle"><span id="successCount">0</span> successful</div>
-            </div>
-
-            <div class="result-card">
-                <h3>Throughput</h3>
-                <div class="result-value" id="throughput">-</div>
-                <div class="result-subtitle">requests/second</div>
-            </div>
-
-            <div class="result-card">
-                <h3>Test Duration</h3>
-                <div class="result-value" id="duration">-</div>
-                <div class="result-subtitle">seconds</div>
+        <!-- Test Results -->
+        <div class="result-card" style="margin-bottom: 2rem;">
+            <h3>Load Test Results</h3>
+            <div class="gc-grid">
+                <div class="gc-metric">
+                    <h4>Trades Executed</h4>
+                    <div class="value" id="completedRequests">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>Trade Success %</h4>
+                    <div class="value" id="successRate">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>Trades/sec</h4>
+                    <div class="value" id="throughput">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>Elapsed Time</h4>
+                    <div class="value" id="duration">-</div>
+                </div>
             </div>
         </div>
 
@@ -557,6 +753,10 @@
                 <div class="gc-metric">
                     <h4>P99 Pause</h4>
                     <div class="value" id="gcPauseP99">-</div>
+                </div>
+                <div class="gc-metric">
+                    <h4>P99.9 Pause</h4>
+                    <div class="value" id="gcPauseP999">-</div>
                 </div>
                 <div class="gc-metric">
                     <h4>Total GC Time</h4>
@@ -590,6 +790,40 @@
             <h3>GC Pause Timeline</h3>
             <div class="chart-container">
                 <canvas id="gcChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Demo Presets -->
+        <div class="result-card" style="margin-bottom: 2rem;">
+            <h3>Demo Presets</h3>
+            <p style="font-size: 0.75rem; color: var(--text-secondary); margin-bottom: 1rem;">
+                Hover over a preset to see details and run it. These demonstrate specific GC behaviors.
+            </p>
+            <div class="presets-grid" id="presetsGrid">
+                <!-- Presets loaded dynamically -->
+            </div>
+        </div>
+
+        <!-- Business Impact -->
+        <div class="impact-section" id="impactSection" style="display: none;">
+            <h3>Business Impact</h3>
+            <div class="impact-grid">
+                <div class="impact-metric">
+                    <h4>Missed Trades</h4>
+                    <div class="value mono" id="missedTrades">-</div>
+                </div>
+                <div class="impact-metric">
+                    <h4>Revenue Impact</h4>
+                    <div class="value mono" id="revenueLoss">-</div>
+                </div>
+                <div class="impact-metric">
+                    <h4>Availability</h4>
+                    <div class="value mono" id="availability">-</div>
+                </div>
+                <div class="impact-metric">
+                    <h4>Risk Level</h4>
+                    <div class="value mono" id="riskLevel">-</div>
+                </div>
             </div>
         </div>
     </main>
@@ -634,7 +868,8 @@ function setTheme(theme) {
 }
 
 // WebSocket connection
-const ws = new WebSocket('ws://' + window.location.host + '/ws/stress-test');
+const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+const ws = new WebSocket(wsProtocol + '//' + window.location.host + BASE_PATH + 'ws/stress-test');
 
 ws.onmessage = function(event) {
     const message = JSON.parse(event.data);
@@ -646,6 +881,7 @@ ws.onmessage = function(event) {
         case 'TEST_COMPLETE':
             updateTestStatus(message.data);
             enableButtons();
+            fetchBusinessImpact();
             break;
         case 'TEST_ERROR':
             showError(message.data.errorMessage || 'Test failed');
@@ -656,6 +892,9 @@ ws.onmessage = function(event) {
             break;
         case 'JVM_METRICS':
             updateJVMMetrics(message.data);
+            break;
+        case 'SLA_VIOLATION':
+            handleSLAViolation(message.data);
             break;
     }
 };
@@ -715,7 +954,7 @@ document.getElementById('quickTradeForm').addEventListener('submit', async funct
     resultDiv.textContent = 'Executing...';
 
     try {
-        const response = await fetch('/api/v1/trading/execute', {
+        const response = await fetch(BASE_PATH + 'api/v1/trading/execute', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(request)
@@ -740,31 +979,27 @@ document.getElementById('quickTradeForm').addEventListener('submit', async funct
 document.getElementById('stressTestForm').addEventListener('submit', async function(e) {
     e.preventDefault();
 
-    const testMode = document.getElementById('testMode').value;
+    const durationMinutes = parseFloat(document.getElementById('durationMinutes').value) || 1;
     const request = {
         targetUrl: document.getElementById('targetUrl').value || null,
         userId: parseInt(document.getElementById('tradeUserId')?.value || 1),
-        concurrentRequests: parseInt(document.getElementById('concurrentRequests').value),
+        // Convert minutes to seconds for backend
+        durationSeconds: Math.round(durationMinutes * 60),
+        warmupSeconds: parseInt(document.getElementById('warmupSeconds').value) || 5,
+        requestsPerSecond: parseInt(document.getElementById('requestsPerSecond').value) || 100,
+        maxConcurrency: parseInt(document.getElementById('maxConcurrency').value) || 16,
+        allocationMode: document.getElementById('allocationMode').value,
         symbol: document.getElementById('stressSymbol').value,
         payWith: document.getElementById('stressPayWith').value,
         quantity: parseFloat(document.getElementById('stressQuantity').value),
-        timeoutMs: 30000,
-        allocationMode: document.getElementById('allocationMode').value,
-        maxConcurrency: parseInt(document.getElementById('maxConcurrency').value)
+        timeoutMs: 30000
     };
-
-    // Add duration-based fields if in duration mode
-    if (testMode === 'duration') {
-        request.durationSeconds = parseInt(document.getElementById('durationSeconds').value);
-        request.warmupSeconds = parseInt(document.getElementById('warmupSeconds').value);
-        request.requestsPerSecond = parseInt(document.getElementById('requestsPerSecond').value);
-    }
 
     disableButtons();
     currentTestStartTime = Date.now();
 
     try {
-        const response = await fetch('/stress-test/start', {
+        const response = await fetch(BASE_PATH + 'stress-test/start', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(request)
@@ -783,23 +1018,10 @@ document.getElementById('stressTestForm').addEventListener('submit', async funct
     }
 });
 
-// Test mode toggle
-document.getElementById('testMode').addEventListener('change', function(e) {
-    const countRow = document.getElementById('countModeRow');
-    const durationRow = document.getElementById('durationModeRow');
-    if (e.target.value === 'duration') {
-        countRow.classList.add('hidden');
-        durationRow.classList.remove('hidden');
-    } else {
-        countRow.classList.remove('hidden');
-        durationRow.classList.add('hidden');
-    }
-});
-
 // Cancel button
 document.getElementById('cancelTestBtn').addEventListener('click', async function() {
     try {
-        await fetch('/stress-test/cancel', {method: 'POST'});
+        await fetch(BASE_PATH + 'stress-test/cancel', {method: 'POST'});
         enableButtons();
         updateStatusText('Cancelled');
     } catch (error) {
@@ -812,7 +1034,7 @@ document.getElementById('startPressureBtn').addEventListener('click', async func
     const mode = document.getElementById('pressureMode').value;
 
     try {
-        const response = await fetch(`/api/v1/gc/start-pressure?mode=${mode}`, {
+        const response = await fetch(BASE_PATH + `api/v1/gc/start-pressure?mode=${mode}`, {
             method: 'POST'
         });
 
@@ -828,7 +1050,7 @@ document.getElementById('startPressureBtn').addEventListener('click', async func
 
 document.getElementById('stopPressureBtn').addEventListener('click', async function() {
     try {
-        await fetch('/api/v1/gc/stop-pressure', {method: 'POST'});
+        await fetch(BASE_PATH + 'api/v1/gc/stop-pressure', {method: 'POST'});
         document.getElementById('startPressureBtn').disabled = false;
         document.getElementById('stopPressureBtn').disabled = true;
         document.getElementById('pressureStatus').textContent = 'Not running';
@@ -857,26 +1079,35 @@ function updateStatusText(text) {
 function updateTestStatus(status) {
     if (!status) return;
 
-    document.getElementById('completedRequests').textContent =
-        (status.successCount || 0) + (status.failureCount || 0);
+    const successCount = status.successCount || 0;
+    const failureCount = status.failureCount || 0;
+    const totalRequests = successCount + failureCount;
 
-    document.getElementById('totalRequests').textContent = status.totalRequests || '-';
-    document.getElementById('successCount').textContent = status.successCount || 0;
+    // Trades executed
+    document.getElementById('completedRequests').textContent = totalRequests;
 
-    const rate = status.totalRequests > 0
-        ? ((status.successCount / status.totalRequests) * 100).toFixed(1)
+    // Trade success rate
+    const rate = totalRequests > 0
+        ? ((successCount / totalRequests) * 100).toFixed(1)
         : '-';
-    document.getElementById('successRate').textContent = rate + '%';
+    const rateEl = document.getElementById('successRate');
+    rateEl.textContent = rate === '-' ? '-' : rate + '%';
+    if (rate !== '-') {
+        rateEl.style.color = parseFloat(rate) >= 99 ? 'var(--success)' : parseFloat(rate) >= 95 ? 'var(--warning)' : 'var(--error)';
+    }
 
-    const duration = status.endTime
+    // Elapsed time in minutes
+    const elapsedSeconds = status.endTime
         ? Math.round((new Date(status.endTime) - new Date(status.startTime)) / 1000)
         : currentTestStartTime
             ? Math.round((Date.now() - currentTestStartTime) / 1000)
             : 0;
-    document.getElementById('duration').textContent = duration;
+    const elapsedMinutes = (elapsedSeconds / 60).toFixed(1);
+    document.getElementById('duration').textContent = elapsedMinutes + ' min';
 
-    if (duration > 0) {
-        const throughput = ((status.successCount || 0) / duration).toFixed(2);
+    // Throughput (trades per second)
+    if (elapsedSeconds > 0) {
+        const throughput = (successCount / elapsedSeconds).toFixed(1);
         document.getElementById('throughput').textContent = throughput;
     }
 
@@ -896,6 +1127,14 @@ function updateGCMetrics(metrics) {
     // Update P99 pause
     if (metrics.p99PauseMs > 0) {
         document.getElementById('gcPauseP99').textContent = metrics.p99PauseMs.toFixed(2) + 'ms';
+    }
+
+    // Update P99.9 pause
+    const p999El = document.getElementById('gcPauseP999');
+    if (metrics.p999PauseMs > 0) {
+        p999El.textContent = metrics.p999PauseMs.toFixed(2) + 'ms';
+    } else {
+        p999El.textContent = '-';
     }
 
     // Update total GC time
@@ -964,8 +1203,123 @@ function showError(message) {
     alert(message);
 }
 
+// Handle SLA violation notification
+function handleSLAViolation(data) {
+    // Flash the GC metrics section
+    const gcMetricsSection = document.querySelector('.result-card:has(.gc-grid)');
+    if (gcMetricsSection) {
+        gcMetricsSection.classList.add('sla-violation');
+        setTimeout(() => gcMetricsSection.classList.remove('sla-violation'), 1500);
+    }
+    document.getElementById('impactSection').style.display = 'block';
+}
+
+// Fetch business impact from API
+async function fetchBusinessImpact() {
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/business-impact/current?tradesPerSecond=1000&testDurationMs=60000');
+        if (response.ok) {
+            const impact = await response.json();
+            document.getElementById('missedTrades').textContent = impact.missedTrades;
+            document.getElementById('revenueLoss').textContent = '$' + impact.estimatedRevenueLoss;
+            document.getElementById('availability').textContent = impact.availabilityPercent.toFixed(2) + '%';
+            document.getElementById('riskLevel').textContent = impact.riskLevel;
+            document.getElementById('impactSection').style.display = 'block';
+        }
+    } catch (e) {
+        console.error('Failed to fetch business impact:', e);
+    }
+}
+
+// Load presets from API
+async function loadPresets() {
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/presets');
+        if (response.ok) {
+            const presets = await response.json();
+            renderPresets(presets);
+        }
+    } catch (e) {
+        console.error('Failed to load presets:', e);
+    }
+}
+
+function renderPresets(presets) {
+    const grid = document.getElementById('presetsGrid');
+    grid.textContent = '';
+    presets.forEach(p => {
+        const card = document.createElement('div');
+        card.className = 'flip-card';
+        const inner = document.createElement('div');
+        inner.className = 'flip-card-inner';
+
+        const front = document.createElement('div');
+        front.className = 'flip-card-front';
+        const h4 = document.createElement('h4');
+        h4.textContent = p.displayName;
+        front.appendChild(h4);
+        const desc = document.createElement('p');
+        desc.textContent = p.description;
+        front.appendChild(desc);
+        const badge = document.createElement('span');
+        badge.className = 'impact-badge ' + p.expectedImpact.toLowerCase();
+        badge.textContent = p.expectedImpact;
+        front.appendChild(badge);
+
+        const back = document.createElement('div');
+        back.className = 'flip-card-back';
+        const info = document.createElement('div');
+        info.style.cssText = 'font-size: 0.7rem; color: var(--text-secondary); text-align: center; margin-bottom: 0.5rem;';
+        info.textContent = p.durationSeconds + 's | ' + p.allocationMode;
+        back.appendChild(info);
+        const btn = document.createElement('button');
+        btn.className = 'btn btn-primary';
+        btn.textContent = 'Run';
+        btn.addEventListener('click', () => runPreset(p.id));
+        back.appendChild(btn);
+
+        inner.appendChild(front);
+        inner.appendChild(back);
+        card.appendChild(inner);
+        grid.appendChild(card);
+    });
+}
+
+async function runPreset(presetId) {
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/presets/' + presetId + '/run', { method: 'POST' });
+        if (response.ok) {
+            console.log('Preset started:', presetId);
+        }
+    } catch (e) {
+        console.error('Failed to run preset:', e);
+    }
+}
+
+// Export functionality
+function exportResults(format) {
+    const data = {
+        testStatus: lastTestStatus || {},
+        gcMetrics: lastGCMetrics || {},
+        exportedAt: new Date().toISOString()
+    };
+    if (format === 'json') {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'stress-test-' + Date.now() + '.json';
+        a.click();
+        URL.revokeObjectURL(url);
+    }
+}
+
+let lastTestStatus = null;
+let lastGCMetrics = null;
+
 // Initialize on load
 initChart();
+loadPresets();
     </script>
 </body>
 </html>

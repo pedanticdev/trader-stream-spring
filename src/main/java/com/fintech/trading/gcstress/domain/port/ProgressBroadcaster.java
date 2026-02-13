@@ -1,5 +1,6 @@
 package com.fintech.trading.gcstress.domain.port;
 
+import com.fintech.trading.gcstress.domain.event.SLAViolationEvent;
 import com.fintech.trading.gcstress.domain.event.TestProgressEvent;
 import com.fintech.trading.gcstress.domain.model.GCMetrics;
 
@@ -23,6 +24,13 @@ public interface ProgressBroadcaster {
      * @param metrics Current GC metrics
      */
     void broadcastGCMetrics(GCMetrics metrics);
+
+    /**
+     * Broadcast an SLA violation event.
+     *
+     * @param event SLA violation details
+     */
+    void broadcastSLAViolation(SLAViolationEvent event);
 
     /**
      * Broadcast test start notification.

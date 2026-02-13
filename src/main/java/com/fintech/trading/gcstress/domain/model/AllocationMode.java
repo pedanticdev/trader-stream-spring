@@ -15,7 +15,8 @@ public sealed interface AllocationMode
             AllocationMode.HumongousObject,
             AllocationMode.MetaspacePressure,
             AllocationMode.DirectMemory,
-            AllocationMode.SafepointStress {
+            AllocationMode.SafepointStress,
+            AllocationMode.GrowingHeap {
 
     /**
      * Human-readable name for the mode.
@@ -192,6 +193,38 @@ public sealed interface AllocationMode
         @Override
         public String description() {
             return "100 MB/sec + thread state changes - measures time-to-safepoint";
+        }
+    }
+
+    /**
+     * Growing heap - live set grows from start to target over time.
+     * Simulates memory leak or growing workload - tests mixed collection scaling.
+     * G1 must transition from young-only to mixed collections; C4 handles continuously.
+     */
+    record GrowingHeap(
+        int allocationRateMBPerSec,
+        int startLiveSetMB,
+        int targetLiveSetMB,
+        int growthDurationSeconds
+    ) implements AllocationMode {
+        public GrowingHeap() {
+            this(150, 100, 2048, 60);
+        }
+
+        @Override
+        public String name() {
+            return "GROWING_HEAP";
+        }
+
+        @Override
+        public int liveSetSizeMB() {
+            return startLiveSetMB;
+        }
+
+        @Override
+        public String description() {
+            return String.format("Grows live set %dMB -> %dMB over %ds - tests mixed collection scaling",
+                startLiveSetMB, targetLiveSetMB, growthDurationSeconds);
         }
     }
 }

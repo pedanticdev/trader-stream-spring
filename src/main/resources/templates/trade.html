@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trade - HFT Engine</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <script th:inline="javascript">
+        /* <![CDATA[ */
+        const BASE_PATH = /*[[@{/}]]*/ '/';
+        /* ]]> */
+    </script>
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #14141c;
+            --bg-card: #1a1a24;
+            --border: #2a2a38;
+            --text-primary: #e8e8f0;
+            --text-secondary: #9898a8;
+            --accent: #00d4ff;
+            --accent-secondary: #ff6b35;
+            --success: #00ff9d;
+            --error: #ff4757;
+        }
+
+        [data-theme="light"] {
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border: #e0e0e8;
+            --text-primary: #1a1a2e;
+            --text-secondary: #6b6b7a;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 { font-size: 1.25rem; font-weight: 700; }
+
+        nav { display: flex; gap: 1rem; }
+
+        nav a {
+            color: var(--text-secondary);
+            text-decoration: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+
+        nav a:hover, nav a.active {
+            color: var(--text-primary);
+            background: var(--bg-card);
+        }
+
+        .theme-toggle {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            cursor: pointer;
+        }
+
+        main {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 900px) {
+            .grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card h2 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: var(--accent);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .form-group {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+        }
+
+        input, select {
+            padding: 0.5rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.875rem;
+        }
+
+        input:focus, select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .btn {
+            padding: 0.625rem 1.25rem;
+            border: none;
+            border-radius: 4px;
+            font-family: inherit;
+            font-size: 0.875rem;
+            font-weight: 600;
+            cursor: pointer;
+            background: var(--accent);
+            color: var(--bg-primary);
+        }
+
+        .btn:hover { filter: brightness(0.9); }
+
+        .result {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 1rem;
+            margin-top: 1rem;
+            font-size: 0.875rem;
+        }
+
+        .result.success { border-left: 3px solid var(--success); }
+        .result.error { border-left: 3px solid var(--error); }
+        .hidden { display: none !important; }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            font-weight: 500;
+        }
+
+        td { font-size: 0.875rem; }
+
+        .price {
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .portfolio-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .portfolio-metric {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            padding: 0.75rem;
+            text-align: center;
+        }
+
+        .portfolio-metric h4 {
+            font-size: 0.625rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.25rem;
+        }
+
+        .portfolio-metric .value {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .refresh-btn {
+            padding: 0.5rem 1rem;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.75rem;
+            cursor: pointer;
+            margin-left: 0.5rem;
+        }
+
+        .refresh-btn:hover { background: var(--border); }
+
+        footer {
+            text-align: center;
+            padding: 1.5rem;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>HFT Trading Engine</h1>
+            <div style="display: flex; align-items: center; gap: 1.5rem;">
+                <button class="theme-toggle" id="themeToggle">
+                    <span id="themeIcon">🌙</span>
+                </button>
+                <nav>
+                    <a th:href="@{/}">Home</a>
+                    <a th:href="@{/trade}" class="active">Trade</a>
+                    <a th:href="@{/stress}">GC Stress</a>
+                    <a th:href="@{/compare}">Compare</a>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="grid">
+            <div>
+                <div class="card">
+                    <h2>Execute Trade</h2>
+                    <form id="tradeForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>User ID</label>
+                                <input type="number" id="userId" value="1" min="1">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Buy Asset</label>
+                                <select id="symbol">
+                                    <option value="BTC">BTC</option>
+                                    <option value="ETH">ETH</option>
+                                    <option value="SOL">SOL</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Pay With</label>
+                                <select id="payWith">
+                                    <option value="USD">USD</option>
+                                    <option value="EUR">EUR</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Quantity</label>
+                                <input type="number" id="quantity" value="0.001" step="0.0001">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <button type="submit" class="btn" style="width: 100%;">Execute Trade</button>
+                        </div>
+                    </form>
+                    <div id="tradeResult" class="result hidden"></div>
+                </div>
+
+                <div class="card">
+                    <h2>Asset Prices</h2>
+                    <table>
+                        <thead>
+                            <tr><th>Symbol</th><th>Price (USD)</th></tr>
+                        </thead>
+                        <tbody id="priceTable">
+                            <tr><td colspan="2">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <div class="card">
+                    <h2>Portfolio</h2>
+                    <div class="form-row">
+                        <div class="form-group" style="flex: 0 0 100px;">
+                            <label>User ID</label>
+                            <input type="number" id="portfolioUserId" value="1" min="1">
+                        </div>
+                        <button type="button" class="refresh-btn" id="refreshPortfolio">Refresh</button>
+                    </div>
+                    <div class="portfolio-summary">
+                        <div class="portfolio-metric">
+                            <h4>Total Value</h4>
+                            <div class="value" id="totalValue">-</div>
+                        </div>
+                        <div class="portfolio-metric">
+                            <h4>Assets</h4>
+                            <div class="value" id="assetCount">-</div>
+                        </div>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr><th>Asset</th><th>Quantity</th><th>Value (USD)</th></tr>
+                        </thead>
+                        <tbody id="portfolioTable">
+                            <tr><td colspan="3">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer>HFT Trading Engine</footer>
+
+    <script>
+// Theme
+const html = document.documentElement;
+const savedTheme = localStorage.getItem('theme') || 'dark';
+html.setAttribute('data-theme', savedTheme);
+document.getElementById('themeIcon').textContent = savedTheme === 'dark' ? '🌙' : '☀️';
+
+document.getElementById('themeToggle').addEventListener('click', () => {
+    const current = html.getAttribute('data-theme') || 'dark';
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+    document.getElementById('themeIcon').textContent = next === 'dark' ? '🌙' : '☀️';
+});
+
+// Safe helper to create table rows
+function createTableRow(cells) {
+    const tr = document.createElement('tr');
+    cells.forEach(text => {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+    });
+    return tr;
+}
+
+// Asset Prices
+async function loadPrices() {
+    const tbody = document.getElementById('priceTable');
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/trading/assets');
+        const assets = await response.json();
+
+        tbody.textContent = '';
+        assets.forEach(a => {
+            const tr = createTableRow([a.symbol, '$' + parseFloat(a.price).toLocaleString()]);
+            tr.querySelector('td:last-child').className = 'price';
+            tbody.appendChild(tr);
+        });
+    } catch (e) {
+        tbody.textContent = '';
+        tbody.appendChild(createTableRow(['Error loading prices', '']));
+    }
+}
+
+// Portfolio
+async function loadPortfolio() {
+    const userId = document.getElementById('portfolioUserId').value;
+    const tbody = document.getElementById('portfolioTable');
+
+    try {
+        const response = await fetch(BASE_PATH + `api/v1/trading/portfolio/${userId}`);
+        const portfolio = await response.json();
+
+        if (portfolio.length === 0) {
+            tbody.textContent = '';
+            tbody.appendChild(createTableRow(['No holdings', '', '']));
+            document.getElementById('totalValue').textContent = '$0';
+            document.getElementById('assetCount').textContent = '0';
+            return;
+        }
+
+        const pricesResponse = await fetch(BASE_PATH + 'api/v1/trading/assets');
+        const assets = await pricesResponse.json();
+        const priceMap = Object.fromEntries(assets.map(a => [a.symbol, parseFloat(a.price)]));
+
+        let totalValue = 0;
+        tbody.textContent = '';
+
+        portfolio.forEach(p => {
+            const qty = parseFloat(p.quantity);
+            const price = priceMap[p.assetSymbol] || 0;
+            const value = qty * price;
+            totalValue += value;
+
+            const tr = createTableRow([
+                p.assetSymbol,
+                qty.toFixed(6),
+                '$' + value.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2})
+            ]);
+            tr.querySelector('td:last-child').className = 'price';
+            tbody.appendChild(tr);
+        });
+
+        document.getElementById('totalValue').textContent = '$' + totalValue.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        document.getElementById('assetCount').textContent = portfolio.length;
+    } catch (e) {
+        tbody.textContent = '';
+        tbody.appendChild(createTableRow(['Error loading portfolio', '', '']));
+    }
+}
+
+// Execute Trade
+document.getElementById('tradeForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const resultDiv = document.getElementById('tradeResult');
+    resultDiv.classList.remove('hidden', 'success', 'error');
+    resultDiv.textContent = 'Executing...';
+
+    const request = {
+        userId: parseInt(document.getElementById('userId').value),
+        symbol: document.getElementById('symbol').value,
+        payWith: document.getElementById('payWith').value,
+        quantity: parseFloat(document.getElementById('quantity').value)
+    };
+
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/trading/execute', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(request)
+        });
+
+        const text = await response.text();
+
+        if (response.ok) {
+            resultDiv.classList.add('success');
+            resultDiv.textContent = '✓ ' + text;
+            if (request.userId == document.getElementById('portfolioUserId').value) {
+                loadPortfolio();
+            }
+        } else {
+            resultDiv.classList.add('error');
+            resultDiv.textContent = '✗ ' + text;
+        }
+    } catch (error) {
+        resultDiv.classList.add('error');
+        resultDiv.textContent = '✗ Error: ' + error.message;
+    }
+});
+
+// Event listeners
+document.getElementById('refreshPortfolio').addEventListener('click', loadPortfolio);
+document.getElementById('portfolioUserId').addEventListener('change', loadPortfolio);
+
+// Initial load
+loadPrices();
+loadPortfolio();
+setInterval(loadPrices, 30000);
+    </script>
+</body>
+</html>

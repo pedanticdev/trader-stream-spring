@@ -4,7 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>C4 vs G1 Cluster Comparison</title>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <script th:inline="javascript">
+        /* <![CDATA[ */
+        const BASE_PATH = /*[[@{/}]]*/ '/';
+        /* ]]> */
+    </script>
 
     <!-- HTMX for dynamic updates -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
@@ -25,8 +30,10 @@
                     <span class="theme-icon" id="themeIcon">🌙</span>
                 </button>
                 <nav class="main-nav">
-                    <a href="/" class="nav-link">Dashboard</a>
-                    <a href="/compare" class="nav-link active">Compare</a>
+                    <a th:href="@{/}" class="nav-link">Home</a>
+                    <a th:href="@{/trade}" class="nav-link">Trade</a>
+                    <a th:href="@{/stress}" class="nav-link">GC Stress</a>
+                    <a th:href="@{/compare}" class="nav-link active">Compare</a>
                 </nav>
             </div>
         </div>
@@ -37,7 +44,7 @@
             <!-- Cluster Controls -->
             <section class="cluster-controls">
                 <div class="control-group">
-                    <h2>C4 Cluster</h2>
+                    <h2 id="c4ClusterLabel">Cluster 1</h2>
                     <div class="status-badge c4-status" id="c4Status">
                         <span class="status-dot"></span>
                         <span class="status-text">Checking...</span>
@@ -53,7 +60,7 @@
                 </div>
 
                 <div class="control-group">
-                    <h2>G1 Cluster</h2>
+                    <h2 id="g1ClusterLabel">Cluster 2</h2>
                     <div class="status-badge g1-status" id="g1Status">
                         <span class="status-dot"></span>
                         <span class="status-text">Checking...</span>
@@ -72,7 +79,7 @@
             <!-- Side-by-Side Metrics -->
             <section class="metrics-comparison">
                 <div class="cluster-panel c4-panel">
-                    <h3>Azul C4</h3>
+                    <h3 id="c4PanelLabel">Cluster 1</h3>
 
                     <div class="metrics-grid">
                         <div class="metric-card">
@@ -99,7 +106,7 @@
                 </div>
 
                 <div class="cluster-panel g1-panel">
-                    <h3>Eclipse Temurin G1</h3>
+                    <h3 id="g1PanelLabel">Cluster 2</h3>
 
                     <div class="metrics-grid">
                         <div class="metric-card">
@@ -186,7 +193,7 @@
     </main>
 
     <footer>
-        <p>Spring WebFlux + R2DBC | Azul C4 vs G1GC Performance Comparison</p>
+        <p>Spring WebFlux + R2DBC | GC Performance Comparison</p>
     </footer>
 
     <script>
@@ -278,71 +285,126 @@ function initCharts() {
     });
 }
 
-// Fetch metrics from cluster
-async function fetchMetrics(cluster, port) {
-    const url = 'http://localhost:' + port + '/actuator/metrics/jvm.gc.pause';
+// Fetch metrics from current server only (no cross-origin localhost)
+async function fetchMetrics() {
     try {
-        const response = await fetch(url);
+        const response = await fetch(BASE_PATH + 'actuator/metrics/jvm.gc.pause');
         if (!response.ok) throw new Error('Failed to fetch');
         return await response.json();
     } catch (error) {
-        console.error('Error fetching from ' + cluster + ':', error);
+        console.error('Error fetching metrics:', error);
         return null;
     }
 }
 
-// Update cluster status
-async function updateClusterStatus() {
-    const c4Port = document.getElementById('c4Instance').value;
-    const g1Port = document.getElementById('g1Instance').value;
-
-    // Update C4 status
-    const c4Health = await fetch('http://localhost:' + c4Port + '/actuator/health')
-        .then(r => r.json())
-        .catch(() => ({status: 'DOWN'}));
-
-    updateStatusBadge('c4Status', c4Health.status);
-
-    // Update G1 status
-    const g1Health = await fetch('http://localhost:' + g1Port + '/actuator/health')
-        .then(r => r.json())
-        .catch(() => ({status: 'DOWN'}));
-
-    updateStatusBadge('g1Status', g1Health.status);
+// Check if we're running locally (for dual-cluster comparison)
+function isLocalDeployment() {
+    const host = window.location.hostname;
+    return host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
 }
 
-function updateStatusBadge(elementId, status) {
+// Update cluster status - self-check only for remote deployments
+async function updateClusterStatus() {
+    // For remote deployments, only check the current server
+    try {
+        const info = await fetch(BASE_PATH + 'api/v1/trading/cluster-info')
+            .then(r => r.json())
+            .catch(() => null);
+
+        if (info) {
+            const clusterType = determineClusterType(info.collectorType);
+            const clusterName = formatClusterName(info.collectorType, info.jvmVendor);
+
+            if (clusterType === 'c4') {
+                updateStatusBadge('c4Status', 'UP', info.jvmVersion);
+                document.getElementById('c4ClusterLabel').textContent = clusterName + ' Cluster';
+                document.getElementById('c4PanelLabel').textContent = clusterName;
+                updateStatusBadge('g1Status', 'UNKNOWN');
+                document.getElementById('g1ClusterLabel').textContent = 'G1 Cluster (Not Connected)';
+                document.getElementById('g1PanelLabel').textContent = 'G1 Cluster';
+            } else {
+                updateStatusBadge('g1Status', 'UP', info.jvmVersion);
+                document.getElementById('g1ClusterLabel').textContent = clusterName + ' Cluster';
+                document.getElementById('g1PanelLabel').textContent = clusterName;
+                updateStatusBadge('c4Status', 'UNKNOWN');
+                document.getElementById('c4ClusterLabel').textContent = 'C4 Cluster (Not Connected)';
+                document.getElementById('c4PanelLabel').textContent = 'C4 Cluster';
+            }
+        } else {
+            updateStatusBadge('c4Status', 'DOWN');
+            updateStatusBadge('g1Status', 'DOWN');
+        }
+    } catch (e) {
+        updateStatusBadge('c4Status', 'DOWN');
+        updateStatusBadge('g1Status', 'DOWN');
+    }
+}
+
+function determineClusterType(collectorType) {
+    if (collectorType === 'C4') return 'c4';
+    return 'g1';
+}
+
+function formatClusterName(collectorType, jvmVendor) {
+    const collectorNames = {
+        'G1': 'G1GC',
+        'C4': 'Azul C4',
+        'ZGC': 'ZGC',
+        'Shenandoah': 'Shenandoah',
+        'Parallel': 'Parallel GC',
+        'CMS': 'CMS',
+        'Serial': 'Serial GC'
+    };
+
+    const name = collectorNames[collectorType] || collectorType || 'Unknown';
+
+    if (collectorType !== 'C4' && jvmVendor) {
+        if (jvmVendor.includes('Eclipse') || jvmVendor.includes('Adoptium') || jvmVendor.includes('Temurin')) {
+            return 'Temurin ' + name;
+        }
+        if (jvmVendor.includes('Azul')) {
+            return 'Azul ' + name;
+        }
+        if (jvmVendor.includes('Oracle')) {
+            return 'Oracle ' + name;
+        }
+    }
+
+    return name;
+}
+
+function updateStatusBadge(elementId, status, version) {
     const badge = document.getElementById(elementId);
     const dot = badge.querySelector('.status-dot');
     const text = badge.querySelector('.status-text');
 
     if (status === 'UP') {
         dot.className = 'status-dot up';
-        text.textContent = 'Healthy';
+        text.textContent = version ? 'Healthy (Java ' + version + ')' : 'Healthy';
+    } else if (status === 'UNKNOWN') {
+        dot.className = 'status-dot';
+        text.textContent = 'Not Connected';
     } else {
         dot.className = 'status-dot down';
         text.textContent = 'Down';
     }
 }
 
-// Update metrics display
+// Update metrics display - current server only
 async function updateMetrics() {
-    const c4Port = document.getElementById('c4Instance').value;
-    const g1Port = document.getElementById('g1Instance').value;
+    const metrics = await fetchMetrics();
 
-    const [c4Metrics, g1Metrics] = await Promise.all([
-        fetchMetrics('c4', c4Port),
-        fetchMetrics('g1', g1Port)
-    ]);
+    if (metrics) {
+        // Determine which cluster we're updating based on which one is "UP"
+        const c4Badge = document.getElementById('c4Status');
+        const g1Badge = document.getElementById('g1Status');
 
-    if (c4Metrics) {
-        updateC4Metrics(c4Metrics);
+        if (c4Badge.querySelector('.status-dot').classList.contains('up')) {
+            updateC4Metrics(metrics);
+        } else if (g1Badge.querySelector('.status-dot').classList.contains('up')) {
+            updateG1Metrics(metrics);
+        }
     }
-    if (g1Metrics) {
-        updateG1Metrics(g1Metrics);
-    }
-
-    updateDelta(c4Metrics, g1Metrics);
 }
 
 function updateC4Metrics(metrics) {
@@ -407,14 +469,20 @@ function updateDelta(c4Metrics, g1Metrics) {
 document.getElementById('dualTestForm').addEventListener('submit', async function(e) {
     e.preventDefault();
 
+    // Check if this is a local deployment
+    if (!isLocalDeployment()) {
+        alert('Dual-cluster comparison requires local deployment. This feature compares two clusters running on localhost:8080 and localhost:9080.');
+        return;
+    }
+
     const requests = parseInt(document.getElementById('dualRequests').value);
     const userId = parseInt(document.getElementById('dualUserId').value);
     const c4Port = document.getElementById('c4Instance').value;
     const g1Port = document.getElementById('g1Instance').value;
 
-    // Start both tests
+    // Start both tests (only works locally)
     Promise.all([
-        fetch('/stress-test/start', {
+        fetch(BASE_PATH + 'stress-test/start', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
@@ -427,7 +495,7 @@ document.getElementById('dualTestForm').addEventListener('submit', async functio
                 timeoutMs: 30000
             })
         }),
-        fetch('/stress-test/start', {
+        fetch(BASE_PATH + 'stress-test/start', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
@@ -455,6 +523,15 @@ document.getElementById('g1Instance').addEventListener('change', updateClusterSt
 initCharts();
 updateClusterStatus();
 setInterval(updateMetrics, 2000);
+
+// Show notice for remote deployments
+if (!isLocalDeployment()) {
+    document.getElementById('startDualTest').textContent = 'Dual Test (Local Only)';
+    document.querySelectorAll('.instance-selector select').forEach(sel => {
+        sel.disabled = true;
+        sel.style.opacity = '0.5';
+    });
+}
     </script>
 </body>
 </html>

@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HFT Trading Engine</title>
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #14141c;
+            --bg-card: #1a1a24;
+            --border: #2a2a38;
+            --text-primary: #e8e8f0;
+            --text-secondary: #9898a8;
+            --accent: #00d4ff;
+            --accent-secondary: #ff6b35;
+            --success: #00ff9d;
+            --error: #ff4757;
+            --warning: #ffa502;
+        }
+
+        [data-theme="light"] {
+            --bg-primary: #f5f5f7;
+            --bg-secondary: #ffffff;
+            --bg-card: #ffffff;
+            --border: #e0e0e8;
+            --text-primary: #1a1a2e;
+            --text-secondary: #6b6b7a;
+            --accent: #0066cc;
+            --accent-secondary: #cc5500;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            min-height: 100vh;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1rem 2rem;
+        }
+
+        .header-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .theme-toggle {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .theme-toggle:hover {
+            background: var(--bg-secondary);
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 4rem;
+        }
+
+        .hero h2 {
+            font-size: 2.5rem;
+            margin-bottom: 1rem;
+            background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .hero p {
+            font-size: 1.125rem;
+            color: var(--text-secondary);
+            max-width: 600px;
+            margin: 0 auto 2rem;
+        }
+
+        .nav-cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 3rem;
+        }
+
+        .nav-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 2rem;
+            text-decoration: none;
+            color: var(--text-primary);
+            transition: all 0.2s;
+        }
+
+        .nav-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+        }
+
+        .nav-card h3 {
+            font-size: 1.25rem;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .nav-card h3::before {
+            font-size: 1.5rem;
+        }
+
+        .nav-card.trade h3::before { content: '💹'; }
+        .nav-card.stress h3::before { content: '🔥'; }
+        .nav-card.compare h3::before { content: '⚖️'; }
+
+        .nav-card p {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .cluster-status {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+        }
+
+        .cluster-status h3 {
+            font-size: 1rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .clusters {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+        }
+
+        .cluster-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .cluster-card.c4 {
+            border-left: 3px solid var(--accent);
+        }
+
+        .cluster-card.g1 {
+            border-left: 3px solid var(--accent-secondary);
+        }
+
+        .cluster-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--text-secondary);
+        }
+
+        .cluster-indicator.up {
+            background: var(--success);
+            animation: pulse 2s infinite;
+        }
+
+        .cluster-indicator.down {
+            background: var(--error);
+        }
+
+        .cluster-info h4 {
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .cluster-info span {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.75rem;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="header-content">
+            <h1>HFT Trading Engine</h1>
+            <button class="theme-toggle" id="themeToggle" title="Toggle theme">
+                <span id="themeIcon">🌙</span>
+            </button>
+        </div>
+    </header>
+
+    <main>
+        <section class="hero">
+            <h2>GC Benchmarking Platform</h2>
+            <p>Compare garbage collector performance under realistic trading workloads. Test Azul C4 vs Eclipse Temurin G1 with configurable memory pressure patterns.</p>
+        </section>
+
+        <nav class="nav-cards">
+            <a th:href="@{/trade}" class="nav-card trade">
+                <h3>Trade</h3>
+                <p>Execute trades and view portfolio holdings. Create buy/sell orders for assets.</p>
+            </a>
+
+            <a th:href="@{/stress}" class="nav-card stress">
+                <h3>GC Stress Test</h3>
+                <p>Generate garbage allocation patterns and measure GC performance under load.</p>
+            </a>
+
+            <a th:href="@{/compare}" class="nav-card compare">
+                <h3>Compare Clusters</h3>
+                <p>Side-by-side comparison of C4 vs G1 collector performance metrics.</p>
+            </a>
+        </nav>
+
+        <section class="cluster-status">
+            <h3>Cluster Status</h3>
+            <div class="clusters">
+                <div class="cluster-card c4">
+                    <div class="cluster-indicator" id="c4Indicator"></div>
+                    <div class="cluster-info">
+                        <h4 id="c4Name">Cluster 1</h4>
+                        <span id="c4Status">Checking...</span>
+                    </div>
+                </div>
+                <div class="cluster-card g1">
+                    <div class="cluster-indicator" id="g1Indicator"></div>
+                    <div class="cluster-info">
+                        <h4 id="g1Name">Cluster 2</h4>
+                        <span id="g1Status">Checking...</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer>
+        HFT Trading Engine - GC Benchmarking Platform
+    </footer>
+
+    <script th:inline="javascript">
+/* <![CDATA[ */
+const BASE_PATH = /*[[@{/}]]*/ '/';
+/* ]]> */
+
+// Theme Toggle
+const themeToggle = document.getElementById('themeToggle');
+const themeIcon = document.getElementById('themeIcon');
+const html = document.documentElement;
+
+const savedTheme = localStorage.getItem('theme') || 'dark';
+setTheme(savedTheme);
+
+themeToggle.addEventListener('click', () => {
+    const currentTheme = html.getAttribute('data-theme') || 'dark';
+    const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    localStorage.setItem('theme', newTheme);
+});
+
+function setTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    themeIcon.textContent = theme === 'dark' ? '🌙' : '☀️';
+}
+
+// Self-check for current cluster only (no cross-origin requests)
+async function checkClusterHealth() {
+    // Check this server's cluster info
+    try {
+        const response = await fetch(BASE_PATH + 'api/v1/trading/cluster-info', {
+            method: 'GET',
+            signal: AbortSignal.timeout(2000)
+        });
+
+        if (response.ok) {
+            const info = await response.json();
+            const clusterType = determineClusterType(info.collectorType);
+
+            // Update the appropriate cluster card based on GC type
+            if (clusterType === 'c4') {
+                updateClusterCard('c4', true, info);
+                updateClusterCard('g1', false, null, 'Not deployed');
+            } else {
+                updateClusterCard('g1', true, info);
+                updateClusterCard('c4', false, null, 'Not deployed');
+            }
+        } else {
+            updateClusterCard('c4', false, null, 'Error');
+            updateClusterCard('g1', false, null, 'Error');
+        }
+    } catch (e) {
+        updateClusterCard('c4', false, null, 'Offline');
+        updateClusterCard('g1', false, null, 'Offline');
+    }
+}
+
+function determineClusterType(collectorType) {
+    // C4 collector indicates Azul C4 cluster
+    if (collectorType === 'C4') return 'c4';
+    // G1, ZGC, Shenandoah, etc. are standard HotSpot
+    return 'g1';
+}
+
+function updateClusterCard(clusterId, isUp, info, fallbackText) {
+    const indicator = document.getElementById(clusterId + 'Indicator');
+    const nameEl = document.getElementById(clusterId + 'Name');
+    const status = document.getElementById(clusterId + 'Status');
+
+    if (isUp && info) {
+        indicator.className = 'cluster-indicator up';
+        nameEl.textContent = formatClusterName(info.collectorType, info.jvmVendor);
+        status.textContent = info.jvmName ? info.jvmName.split(' ')[0] + ' ' + info.jvmVersion : 'Running';
+    } else {
+        indicator.className = 'cluster-indicator down';
+        nameEl.textContent = clusterId.toUpperCase() + ' Cluster';
+        status.textContent = fallbackText || 'Offline';
+    }
+}
+
+function formatClusterName(collectorType, jvmVendor) {
+    const collectorNames = {
+        'G1': 'G1GC',
+        'C4': 'Azul C4',
+        'ZGC': 'ZGC',
+        'Shenandoah': 'Shenandoah',
+        'Parallel': 'Parallel GC',
+        'CMS': 'CMS',
+        'Serial': 'Serial GC'
+    };
+
+    const name = collectorNames[collectorType] || collectorType || 'Unknown';
+
+    if (collectorType !== 'C4' && jvmVendor) {
+        if (jvmVendor.includes('Eclipse') || jvmVendor.includes('Adoptium') || jvmVendor.includes('Temurin')) {
+            return 'Temurin ' + name;
+        }
+        if (jvmVendor.includes('Azul')) {
+            return 'Azul ' + name;
+        }
+        if (jvmVendor.includes('Oracle')) {
+            return 'Oracle ' + name;
+        }
+    }
+
+    return name;
+}
+
+// Check on load and every 30 seconds
+checkClusterHealth();
+setInterval(checkClusterHealth, 30000);
+    </script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 package com.fintech.trading.gcstress.infrastructure.web;
 
+import com.fintech.trading.gcstress.domain.event.SLAViolationEvent;
 import com.fintech.trading.gcstress.domain.event.TestProgressEvent;
 import com.fintech.trading.gcstress.domain.model.GCMetrics;
 import com.fintech.trading.gcstress.domain.port.ProgressBroadcaster;
 import com.fintech.trading.websocket.StressTestWebSocketHandler;
-import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -14,7 +14,6 @@ import java.util.Map;
  *
  * <p>Bridges the domain layer to the existing WebSocket infrastructure.</p>
  */
-@Component
 public class WebSocketProgressBroadcaster implements ProgressBroadcaster {
 
     private final StressTestWebSocketHandler webSocketHandler;
@@ -80,6 +79,23 @@ public class WebSocketProgressBroadcaster implements ProgressBroadcaster {
     }
 
     @Override
+    public void broadcastSLAViolation(SLAViolationEvent event) {
+        if (webSocketHandler.getSessionCount() == 0 || event == null) {
+            return;
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("testId", event.testId());
+        data.put("thresholdMs", event.thresholdMs());
+        data.put("pauseTimeMs", event.pauseTimeMs());
+        data.put("severity", event.severity());
+        data.put("violationCount", event.violationCount());
+        data.put("timestamp", event.timestamp().toString());
+
+        webSocketHandler.broadcast("SLA_VIOLATION", data);
+    }
+
+    @Override
     public int getConnectionCount() {
         return webSocketHandler.getSessionCount();
     }
@@ -95,6 +111,7 @@ public class WebSocketProgressBroadcaster implements ProgressBroadcaster {
         map.put("totalPauseTimeMs", metrics.totalPauseTimeMs());
         map.put("totalCollectionCount", metrics.totalCollectionCount());
         map.put("p99PauseMs", metrics.p99PauseMs());
+        map.put("p999PauseMs", metrics.p999PauseMs());
         map.put("maxPauseMs", metrics.maxPauseMs());
         map.put("avgPauseMs", metrics.avgPauseMs());
         map.put("allocationRateMBPerSec", metrics.allocationRateMBPerSec());

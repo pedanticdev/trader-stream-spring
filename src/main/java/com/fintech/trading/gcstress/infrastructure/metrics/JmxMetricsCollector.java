@@ -178,6 +178,7 @@ public class JmxMetricsCollector implements MetricsCollector, NotificationListen
             totalPauseTime,
             totalCollections,
             percentiles.p99(),
+            percentiles.p999(),
             percentiles.max(),
             totalCollections > 0 ? (double) totalPauseTime / totalCollections : 0,
             allocationRateBytesPerSec,
@@ -204,25 +205,33 @@ public class JmxMetricsCollector implements MetricsCollector, NotificationListen
     private GCPercentiles calculateGCPercentiles() {
         Timer gcTimer = meterRegistry.find("jvm.gc.pause").timer();
         if (gcTimer == null) {
-            return new GCPercentiles(0, 0);
+            return new GCPercentiles(0, 0, 0);
         }
 
         double max = gcTimer.max(java.util.concurrent.TimeUnit.MILLISECONDS);
         double p99 = 0;
+        double p999 = 0;
 
         try {
             p99 = gcTimer.percentile(0.99, java.util.concurrent.TimeUnit.MILLISECONDS);
+            p999 = gcTimer.percentile(0.999, java.util.concurrent.TimeUnit.MILLISECONDS);
+
             if (Double.isNaN(p99) || p99 == 0) {
                 p99 = max;
             }
+            if (Double.isNaN(p999) || p999 == 0) {
+                p999 = max;
+            }
         } catch (Exception e) {
             p99 = max;
+            p999 = max;
         }
 
         if (Double.isNaN(p99)) p99 = 0;
+        if (Double.isNaN(p999)) p999 = 0;
         if (Double.isNaN(max)) max = 0;
 
-        return new GCPercentiles(p99, max);
+        return new GCPercentiles(p99, p999, max);
     }
 
     private SLACounts calculateSLACounts(GCPercentiles percentiles) {
@@ -284,5 +293,5 @@ public class JmxMetricsCollector implements MetricsCollector, NotificationListen
         return instance;
     }
 
-    private record GCPercentiles(double p99, double max) {}
+    private record GCPercentiles(double p99, double p999, double max) {}
 }

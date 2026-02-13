@@ -30,8 +30,7 @@ public class ValuationServiceImpl implements ValuationService {
     @Transactional(readOnly = true)
     public Mono<PortfolioSummary> getPortfolioValuation(Long userId) {
         return portfolioRepository.findByUserId(userId)
-                .collectMap(
-                        portfolio -> portfolio.getAssetSymbol(),
+                .collectMap(Portfolio::getAssetSymbol,
                         portfolio -> portfolio
                 )
                 .flatMap(portfolios -> {
@@ -41,7 +40,7 @@ public class ValuationServiceImpl implements ValuationService {
                                 Portfolio p = entry.getValue();
                                 return assetRepository.findById(p.getAssetSymbol())
                                         .map(asset -> {
-                                            BigDecimal price = (asset != null) ? asset.getPrice() : BigDecimal.ZERO;
+                                            BigDecimal price = asset.getPrice();
                                             BigDecimal value = p.getQuantity().multiply(price);
                                             return Map.entry(p.getAssetSymbol(), value);
                                         })
